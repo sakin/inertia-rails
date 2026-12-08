@@ -17,6 +17,8 @@ Rails.application.routes.draw do
     end
     get "session", to: "inertia_sessions#show", as: :session
     get "flash", to: "inertia_flash#show", as: :flash
+    get "live-contacts", to: "inertia_live#show", as: :live_contacts
+    post "live-contacts", to: "inertia_live#create"
     post "flash", to: "inertia_flash#create"
     post "flash/fixed", to: "inertia_flash#create_fixed", as: :flash_fixed
   end
@@ -42,5 +44,7 @@ Rails.application.routes.draw do
     get "csrf", action: :csrf, as: :csrf
     get "csrf-broken", action: :csrf_broken, as: :csrf_broken
     post "echo", action: :echo, as: :echo
+    get "live-updates", action: :live_updates, as: :live_updates
+    post "live-updates/add", action: :live_add, as: :live_add
   end
 end

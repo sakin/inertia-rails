@@ -1,0 +1,26 @@
+<% content_for :title, "Live updates: Hotwire and Inertia side by side" %>
+<%= render "shared/page_header", world: "Hotwire page", title: "Live updates: one change, two lists",
+      lead: "Both lists show the same Contact table. A create, update or destroy from either side (this page or the Inertia list on the right) updates both lists. The Hotwire list (left) is replaced by a Turbo Stream over Action Cable. The Inertia list (right) is an Inertia page in an iframe. Its live prop reloads over the Action Cable transport from inertia_rails. Turbo Streams are not piped into React." %>
+
+<%= turbo_stream_from "live_contacts" %>
+
+<div class="grid gap-4 md:grid-cols-2">
+  <section class="space-y-3">
+    <div class="flex flex-wrap items-center gap-2">
+      <h2 class="font-medium">Hotwire list (Turbo Stream)</h2>
+      <span class="rounded bg-muted px-2 py-0.5 text-xs text-muted-foreground">left</span>
+    </div>
+    <%= render "mixed/live_list", contacts: @contacts %>
+    <%= button_to "Add from the Hotwire side", mixed_live_add_path, class: "btn-primary", data: { testid: "hw-live-add" } %>
+    <p id="live-flash" class="text-sm text-muted-foreground" data-testid="live-flash" aria-live="polite"></p>
+  </section>
+
+  <section class="space-y-3">
+    <div class="flex flex-wrap items-center gap-2">
+      <h2 class="font-medium">Inertia list (live prop)</h2>
+      <span class="rounded bg-muted px-2 py-0.5 text-xs text-muted-foreground">right, an iframe</span>
+    </div>
+    <iframe src="<%= inertia_live_contacts_path %>" title="Inertia live list" class="h-80 w-full rounded-lg border bg-card" data-testid="inertia-live-frame"></iframe>
+    <p class="text-sm"><%= link_to "Open the Inertia list on its own", inertia_live_contacts_path, data: { turbo: false }, class: "underline" %></p>
+  </section>
+</div>

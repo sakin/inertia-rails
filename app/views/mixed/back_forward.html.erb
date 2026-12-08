@@ -1,27 +1,28 @@
 <% content_for :title, "Back and forward" %>
 <%= render "shared/page_header", world: "Hotwire page", title: "Back and forward, and the browser cache",
-      lead: "Turbo keeps a snapshot of each page it leaves, and restores that snapshot on Back. An Inertia page's React state and event handlers are not in a snapshot. Inertia uses its own history state, so its own Back works. The mix can break." %>
+      lead: "Turbo keeps a snapshot of each page it leaves, and restores that snapshot on Back. An Inertia page writes its own history.state, which replaces Turbo's restoration entry. Turbo then no longer recognises the entry, and the Hotwire snapshot comes back under the Inertia URL with no #app. The fix is in the Inertia layout (a turbo-visit-control meta tag), so Turbo never renders an Inertia page." %>
 
 <section class="space-y-4 rounded-lg border bg-card p-5">
   <div class="flex flex-wrap items-center gap-2">
     <h2 class="font-medium">Scenario: Hotwire → Inertia → Hotwire → Back</h2>
-    <span class="rounded bg-red-100 px-2 py-0.5 text-xs font-semibold text-red-900" data-testid="demo-label">BROKEN DEMO (default link)</span>
+    <span class="rounded bg-red-100 px-2 py-0.5 text-xs font-semibold text-red-900" data-testid="demo-label">BROKEN DEMO (Turbo renders the Inertia page)</span>
   </div>
   <ol class="list-decimal space-y-1 pl-5 text-sm">
-    <li>Click “Inertia contacts (Turbo)” below. This is a normal Turbo visit.</li>
-    <li>On the Inertia list, Turbo visits “Hotwire contacts” (click the link in the Hotwire nav).</li>
-    <li>Press the browser Back button.</li>
+    <li>Click “Inertia contacts (broken)” below. Turbo renders the Inertia page, because this one link carries <code>?turbo_demo=broken</code>, which leaves out the meta tag.</li>
+    <li>On the Inertia page, click “Contacts (Hotwire)” in the nav. Turbo visits the Hotwire page.</li>
+    <li>Press the browser Back button. The URL is the Inertia page, and the Hotwire body is shown.</li>
   </ol>
-  <%= link_to "Inertia contacts (Turbo, default link)", inertia_contacts_path, class: "btn-danger", data: { testid: "bf-to-inertia" } %>
+  <%= link_to "Inertia contacts (broken: Turbo renders it)", inertia_contacts_path(turbo_demo: "broken"), class: "btn-danger", data: { testid: "bf-to-inertia" } %>
 </section>
 
 <section class="space-y-4 rounded-lg border bg-card p-5">
   <div class="flex flex-wrap items-center gap-2">
     <h2 class="font-medium">Same scenario, fixed</h2>
-    <span class="rounded bg-muted px-2 py-0.5 text-xs font-medium text-muted-foreground">fix</span>
+    <span class="rounded bg-muted px-2 py-0.5 text-xs font-medium text-muted-foreground">fix: meta tag in the Inertia layout</span>
   </div>
-  <p class="text-sm">The link to the Inertia page opts out of Turbo (<code>data-turbo="false"</code>), so the Inertia page is always a full load and is never restored from a Turbo snapshot.</p>
-  <%= link_to "Inertia contacts (data-turbo=false)", inertia_contacts_path, data: { turbo: false, testid: "bf-to-inertia-fixed" }, class: "btn-primary" %>
+  <p class="text-sm">The Inertia layout sends <code>&lt;meta name="turbo-visit-control" content="reload"&gt;</code>. Turbo reads that from the page it is visiting, so a Turbo link to this Inertia page does a full page load. The Inertia page has no Turbo, so its nav link to the Hotwire page is a full load too, and Back works.</p>
+  <%= link_to "Inertia contacts (Turbo link, default)", inertia_contacts_path, class: "btn-primary", data: { testid: "bf-to-inertia-fixed" } %>
+  <%= link_to "Inertia contacts (data-turbo=false, also works)", inertia_contacts_path, data: { turbo: false, testid: "bf-to-inertia-optout" }, class: "btn-outline" %>
   <%= link_to "Hotwire contacts (Turbo)", hotwire_contacts_path, class: "btn-outline", data: { testid: "bf-to-hotwire" } %>
 </section>
 

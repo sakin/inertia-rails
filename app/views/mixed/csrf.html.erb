@@ -1,13 +1,24 @@
 <% content_for :title, "CSRF tokens" %>
 <%= render "shared/page_header", world: "Hotwire page", title: "CSRF tokens across the two worlds",
-      lead: "Rails checks the authenticity token on every non-GET request. Hotwire forms send it as the hidden field authenticity_token and as the csrf-token meta tag. Inertia requests use the XSRF-TOKEN cookie, which Inertia sends back in a header." %>
+      lead: "Rails checks the authenticity token on every non-GET request. Turbo sends the csrf-token meta value as an X-CSRF-Token header, and the hidden field is a second source. Rails accepts either. Inertia requests use the XSRF-TOKEN cookie, which Inertia sends back in a header. The stale-token cases are on the next page." %>
 <section class="space-y-4 rounded-lg border bg-card p-5">
   <h2 class="font-medium">Working form (fresh token, Turbo on)</h2>
   <%= button_to "POST to /mixed/echo", mixed_echo_path, class: "btn-primary", data: { testid: "csrf-ok" } %>
   <p class="text-sm text-muted-foreground" data-testid="csrf-meta">Token prefix in this page: <%= form_authenticity_token.first(8) %>…</p>
 </section>
 <section class="space-y-4 rounded-lg border bg-card p-5">
-  <h2 class="font-medium">Stale tokens (BROKEN DEMO and what Turbo does)</h2>
+  <h2 class="font-medium">Realistic case: sign in, press Back, then submit</h2>
+  <ol class="list-decimal space-y-1 pl-5 text-sm">
+    <li>This page renders a token. Note the “Token prefix” above.</li>
+    <li>Click “Sign-in” in the nav and sign in as a seeded user. Signing in calls <code>reset_session</code>, which rotates the session and the CSRF token.</li>
+    <li>Press the browser Back button to return here.</li>
+    <li>Submit the working form above. It is accepted, because Turbo restores this page and fetches it again, so the page carries the rotated token.</li>
+  </ol>
+  <p class="text-sm">Observed in Chromium: on Back, the page's csrf-token meta value had changed from the one before sign-in, and the POST was accepted with a 302. See FINDINGS.md.</p>
+  <%= link_to "Go to the sign-in page", sign_in_path, class: "btn-outline", data: { testid: "csrf-sign-in" } %>
+</section>
+<section class="space-y-4 rounded-lg border bg-card p-5">
+  <h2 class="font-medium">Stale tokens (expected behaviour)</h2>
   <p class="text-sm">The demo page has three forms: a Turbo form with a stale hidden token, a plain form with a stale token, and a plain form with a fresh token.</p>
-  <%= link_to "Open the CSRF demo page", mixed_csrf_broken_path, class: "btn-danger", data: { testid: "csrf-broken-link" } %>
+  <%= link_to "Open the stale-token page", mixed_csrf_broken_path, class: "btn-outline", data: { testid: "csrf-broken-link" } %>
 </section>

@@ -1,8 +1,8 @@
 # Findings: Inertia Rails forms, and Hotwire + Inertia together
 
-Versions tested: inertia_rails 3.24.0, @inertiajs/react 3.11.0 (core 3.11.0, @inertiajs/vite 3.11.0), Rails 8.1.4.1, Ruby 4.0.10, React 19.3, Vite 8.4, Tailwind 4.3.5, @hotwired/turbo-rails 8.0.23, Stimulus 3.2.2, Chromium 158 (headless).
+Versions tested: inertia_rails 3.24.0, @inertiajs/react 3.11.0 (core 3.11.0, @inertiajs/vite 3.11.0), @rails/actioncable 8.1.401, Rails 8.1.4.1, Ruby 4.0.10, React 19.3, Vite 8.4, Tailwind 4.3.5, @hotwired/turbo-rails 8.0.23, Stimulus 3.2.2, Chromium 158 (headless).
 
-How to read this: **Observed** means we ran it in headless Chromium or in a system/integration test. **Read** means it comes from the docs or source only, and we did not run it.
+How to read this: **Observed** means we ran it in headless Chromium, in a system/integration test, or in the server log. **Read** means it comes from the docs or source only, and we did not run it.
 
 ## Forms (Inertia)
 
@@ -12,32 +12,55 @@ How to read this: **Observed** means we ran it in headless Chromium or in a syst
 - **Observed:** Rails' nested-attribute errors come back as `addresses.street`, with no row index. React needs `addresses_attributes.0.street`, the same name as the input, so the controller rebuilds the keys from each child record.
 - **Observed:** Flash `notice` and `alert` are shared automatically as `flash`. They survive one redirect and then disappear on reload.
 - **Observed:** Dependent fields, nested add/remove rows, `transform` (to strip React-only keys), `reset`, `isDirty`, `recentlySuccessful`, `preserveScroll` and `useRemember` all behaved as expected.
-- **Observed:** The avatar upload sends and the avatar shows afterwards. We did **not** see the progress bar move: the seeded test files are tiny and finish at once. The progress slot is wired, but the live progress display is unverified.
+- **Observed:** The avatar progress bar moves during an upload. On a connection throttled to 300 KB/s (Chrome DevTools `Network.emulateNetworkConditions`), a 1.5 MB file went from 2% to 100% in about 5.4 s, through 51 distinct values, and the form then redirected to the new contact's page. The `UploadProgressTest` system test asserts the same thing, with at least 10 distinct values and a final 100%. Only the throttled case was measured. We did not measure a real network.
 - **Observed:** The Hotwire form (`form_with`) is simpler to write for nested rows and for dependent fields (Stimulus) and uses the same server validations. Its failures come back as 422 HTML, which Turbo renders. It has no upload progress event.
 
 ## Hotwire and Inertia together
 
-- **Observed, works:** A Turbo Drive link into an Inertia page does not reload the document. React mounts, and the Inertia links keep working. Turbo keeps running on that page, and the Inertia module ran once.
-- **Observed, works:** A Turbo form that redirects to an Inertia page shows the flash. The plain (`data-turbo=false`) version does too.
-- **Observed, broken (demo on /mixed/back-forward):** Hotwire page → Turbo link to Inertia page → Turbo link to Hotwire page → browser Back. The Hotwire body shows under the Inertia URL, and React does not respond. A reload fixes it. Setting `<meta name="turbo-cache-control" content="no-cache">` on the Inertia layout did **not** fix it in our run. The fix that worked: the link into the Inertia page uses `data-turbo="false"`.
+- **Observed, works (after the fix):** A default Turbo link into an Inertia page does a full page load. The window marker set on the Hotwire page is gone, and React mounts from a fresh document. The same is true for a default Turbo form that redirects to an Inertia page.
+- **Fix: one `turbo-visit-control` meta tag in the Inertia layout.** `app/views/layouts/inertia.html.erb` sends `<meta name="turbo-visit-control" content="reload">`. Turbo reads that tag from the page it fetched, not the page it leaves. So any Turbo visit to an Inertia page reloads instead of rendering it: links, form redirects, and `Turbo.visit`. (Read: `isVisitable` in Turbo's source. Observed: the effects above, and the back/forward results below.)
+- **Observed, side effect: the one-shot flash is lost on the default Turbo form redirect.** With the meta tag, Turbo fetches the redirect target once to check it. That GET uses up the flash. Then Turbo reloads the page, and the reload has no flash. The server log for one submit shows `POST /mixed/flash`, then `GET /inertia/flash` (the fetch), then `GET /inertia/flash` (the document load). The `data-turbo=false` form does one request and keeps the flash. **This is not fixed.** The options are a plain form, or the target keeping the flash for one more request. We did not build the second option.
+- **Observed, broken (labelled demo, `?turbo_demo=broken`):** The BROKEN links and form leave out the meta tag for that one page. Turbo then renders the Inertia page, and React mounts. The Back button then goes wrong. The cause, observed: when Inertia mounts, it replaces the entry's `history.state` with its own object (`page`, `scrollRegions`, `documentScrollPosition`). That object has no `turbo` key. When Back returns to that entry, Turbo does not treat the entry as its own. It restores the Hotwire snapshot for the new URL, so the Hotwire body appears under the Inertia URL, and `#app` is missing. This was seen with a Hotwire link to `/hotwire/contacts` after a Turbo-rendered Inertia page, and with a Turbo form to `/inertia/flash` followed by a Hotwire link. Earlier FINDINGS said the form case works. Only the first Back after the form works: it returns to the Hotwire page before the form. A Back that returns to the Inertia entry breaks.
+- **Observed, works:** The `data-turbo=false` link into an Inertia page also keeps Back working, because the Inertia page is never restored from a Turbo snapshot.
 - **Observed, broken (demo on /inertia/flash):** An Inertia form or Inertia `<Link>` to a Hotwire page does not navigate. Inertia gets a 200 HTML page back, which it is not expecting, so it opens that page in a modal `<dialog>` iframe. That iframe's Vite module scripts then fail with CORS errors. The fix is `inertia_location` (409 plus `X-Inertia-Location`, so Inertia makes a full visit), or a plain `<a>` for links. This also affected Inertia sign-out, which is fixed the same way.
-- **Observed, broken (demo on /mixed/csrf-broken):** A Turbo form with a stale token in its hidden field is still accepted. We believe Turbo sends the `csrf-token` meta value as a header, which Rails accepts, but we did not inspect the request headers to confirm it. A plain form (Turbo off) with a stale token gets `InvalidAuthenticityToken` (422). A plain form with the fresh token works. Note that `config/environments/test.rb` turns CSRF off, so the system tests turn it back on.
-- **Observed, broken (demo on /mixed/frames):** A Turbo Frame that loads an Inertia page shows "Content missing", because the Inertia page has no matching frame. The fix is a Hotwire fragment that renders the frame with the same id.
+- **Observed, expected behaviour (not a bug): CSRF with a stale hidden field.**
+  - A Turbo form with a stale hidden token is accepted (302). Turbo sends the `csrf-token` meta value as an `X-CSRF-Token` header, and the header matched the meta value on the request. Rails accepts a request when any token source is valid, so the stale field is ignored.
+  - A plain form (Turbo off) with the same stale token gets 422 `InvalidAuthenticityToken`. It sends no `X-CSRF-Token` header, so the hidden field is the only token.
+  - A plain form with the fresh token works.
+  - Realistic case, observed: on `/mixed/csrf`, the page's token was `LnNF…` before sign-in. After sign-in (`reset_session` rotates it) and one Back, the page's meta token was `pTf5…`, which is not the old one. Submitting the Turbo form then sent that token and got 302. The likely cause is Turbo's restoration visit, which fetches the page again after it renders the cached snapshot. We did not inspect those requests to confirm it. (Read: in Turbo's frame form path, the snapshot cache is cleared after a non-GET submission. We did not check the Drive path.)
+  - `config/environments/test.rb` turns CSRF off, so the system tests turn it back on for these cases.
+- **Observed: XSRF-TOKEN cookie.** inertia_rails sets `XSRF-TOKEN` on HTML responses, not only on Inertia responses. In Chromium, the cookie was present after loading `/mixed/csrf` and `/sign-in` (Hotwire) and `/inertia/contacts` (Inertia). With curl and `Accept: text/html`, the response has `Set-Cookie: XSRF-TOKEN=…`. With curl's default `Accept: */*` it does not. (Read: the `after_action` in `inertia_rails/controller.rb` checks `request.format.html?`.)
+- **Observed, broken (demo on /mixed/frames):** A Turbo Frame that loads an Inertia page shows "Content missing", because the Inertia page has no matching frame. The broken link uses `?turbo_demo=broken`. With the meta tag in place, the frame would do a full page visit instead. The fix is a Hotwire fragment that renders the frame with the same id.
 - **Observed, broken (demo on /mixed/css-broken):** Unlayered global CSS (`button { background: … }`) beats every Tailwind utility and the shadcn button classes, because utilities sit in a cascade layer. The fix is to wrap those rules in `@layer legacy` and load that stylesheet before `application.css`. Then the lowest layer loses to Tailwind. (Read, not tested: `!important` reverses layer priority, so it must not be used in that file.)
 - **Observed, works:** An Inertia page rendered inside the Hotwire layout (both entrypoints loaded) worked for navigation and mounted. Each module ran once. This is not a failure in our runs, but it means both apps are alive on one page.
 - **Observed:** Scripts running twice. The Hotwire layout's inline script runs again on each Turbo visit. That is expected for Turbo. Neither Inertia's module nor the Hotwire module ran twice in our runs.
 - **Observed:** Session. Signing in through the Hotwire form calls `reset_session`, which rotates the CSRF token. The Inertia page reads the same session through shared props. Signing out from React needs the `inertia_location` fix above.
-- **Read, not built:** Turbo Streams into the React DOM. Turbo is not loaded on Inertia pages, and React owns the DOM, so a stream would need a bridge (for example `router.reload` on a custom event). We did not build or test this.
+
+## Live updates: one change, two lists
+
+- **Observed, works:** A create, an update or a delete from either side updates both lists. The sides are the Hotwire list on the left of `/mixed/live-updates`, and the Inertia list in an iframe on the right. Clicking "Add from the Inertia side" in the iframe updated the Hotwire list too. A click-to-row time of about 114 ms was seen in one run. This is not a benchmark.
+- **Observed:** The Inertia list reloads only its `contacts` prop, with `GET /inertia/live-contacts` and `X-Inertia-Partial-Data: contacts`. The iframe's window survived the update, so the iframe was not reloaded.
+- **Observed, in the server log:** `InertiaChannel is streaming from inertia:contacts`, and `Turbo::StreamsChannel` streams `live_contacts`. One broadcast goes out per commit to each stream.
+- **How it is wired.** `Contact` has `after_commit :broadcast_live_updates`. It calls `InertiaRails.broadcast("contacts")` (synchronous, no job), and `broadcast_replace_to "live_contacts"` for the Hotwire list. The Inertia page uses `InertiaRails.live("contacts") { … }`. The client sets `live: actionCable({ consumer: () => createConsumer() })` in `inertia.tsx`. `InertiaChannel` comes from the install generator, and `ApplicationCable::Connection` was added because the install did not create it.
+- **Why not Turbo Streams into React.** The live channel carries a signal, not HTML, and Inertia owns its own state. The Hotwire list uses a Turbo Stream because it is plain ERB. We did not pipe a Turbo Stream into React DOM.
+- **Test environment.** `config/cable.yml` uses the `async` adapter in test. The `test` adapter records broadcasts but never delivers them to a browser.
+- **Limits.** The Inertia list is an iframe, so "side by side" is two documents. The production cable adapter (Redis) is configured but was not tested here.
 
 ## Summary
 
 - Inertia forms are pleasant when the server redirects back with errors. The main costs are the error-bag and nested-key plumbing on the Rails side.
-- The boundary that breaks is **navigation into the other world**. Turbo Drive is safe for Inertia pages if the link opts out (`data-turbo=false`). Inertia must not be asked to load a Hotwire page with a redirect or a `<Link>`; use `inertia_location` or a plain `<a>`.
-- Turbo's back-button cache is the sharpest edge. React's state and handlers are not part of a Turbo snapshot.
+- The boundary that breaks is **navigation into the other world**. The Inertia layout's `turbo-visit-control` meta tag makes Turbo reload any Turbo visit to an Inertia page, so links and form redirects work. The one-shot flash is still lost on a default Turbo form redirect, and the `data-turbo=false` form keeps it.
+- Inertia must not be asked to load a Hotwire page with a redirect or a `<Link>`; use `inertia_location` or a plain `<a>`.
+- Turbo's back-button cache is the sharpest edge. Inertia writes its own `history.state` on the entry, which hides Turbo's restoration key. Back then restores the wrong snapshot under the Inertia URL. The meta tag keeps Turbo from rendering the Inertia page, and that prevents the bad entry.
+- Live updates work across the two worlds without Turbo Streams in React: each side listens on its own channel, and one model callback feeds both.
 
 ## Not done or not verified
 
-- Upload progress bar not observed live (see above).
-- Turbo Streams into Inertia pages: not built.
-- Production mode: not tested. The app runs in development mode with Vite autoBuild.
+- The flash is lost on the default Turbo form redirect into an Inertia page (see above). The fix is not built.
+- Turbo Streams into Inertia pages: not built. The live updates use Inertia's live props.
+- Production mode: not tested. The app runs in development mode with Vite autoBuild, and the test environment builds Vite in production mode.
+- Upload progress: measured only with a throttled connection, not a real network.
 - The Precognition 422 and inertia_location 409 responses show as console errors in Chromium. That is protocol behaviour; we excluded them from the "unexpected errors" checks.
+- The realistic CSRF case (sign in, Back, submit) was run once per browser run. We did not inspect the snapshot's own token before the refetch.
+- Restarting the systemd unit: restart while running worked (200 after 2 s). After a stop, restart fails, and the unit has to be started again with `systemd-run` (see README). Reboot was not tested.
+- **One unexplained event:** once, during the `db:reset` run, `systemctl --user stop` took about 5 s. The journal shows Puma logging "Gracefully stopping, waiting for requests to finish", then "Exiting", then systemd sent SIGKILL (`Result: timeout`). The unit stayed `failed` until `systemctl --user reset-failed`. Other stops in this session finished within about a second, including one with a live Action Cable socket open (22 ms). We did not find the cause.

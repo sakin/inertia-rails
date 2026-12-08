@@ -1,0 +1,10 @@
+<div id="hw-live-list" class="rounded-lg border bg-card">
+  <ul class="divide-y text-sm">
+    <% contacts.each do |contact| %>
+      <li class="flex items-center justify-between gap-3 px-3 py-2" data-testid="hw-live-row">
+        <span class="font-medium"><%= contact.name %></span>
+        <span class="text-muted-foreground"><%= contact.email %></span>
+      </li>
+    <% end %>
+  </ul>
+</div>

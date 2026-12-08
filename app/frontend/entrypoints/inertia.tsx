@@ -1,6 +1,8 @@
 // Entrypoint for the INERTIA (React) pages only. Hotwire pages never load this file,
 // except the BROKEN DEMO at /mixed/inertia-in-hotwire-layout.
 import { createInertiaApp } from '@inertiajs/react'
+import { actionCable } from '@inertiajs/core/actionCable'
+import { createConsumer } from '@rails/actioncable'
 
 // Counter used by the mixed-page experiments to show how many times this module ran.
 window.__labCounters = window.__labCounters ?? {}
@@ -15,6 +17,9 @@ createInertiaApp({
   title: (title) => title || 'Inertia Forms Lab',
 
   strictMode: true,
+
+  // Live props (inertia_rails) arrive over Action Cable, on the InertiaChannel the install generator adds.
+  live: actionCable({ consumer: () => createConsumer() }),
 
   defaults: {
     form: {

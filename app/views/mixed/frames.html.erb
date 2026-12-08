@@ -1,13 +1,13 @@
 <% content_for :title, "Turbo Frames near Inertia" %>
 <%= render "shared/page_header", world: "Hotwire page", title: "Turbo Frames pointing at pages in the other world",
-      lead: "A Turbo Frame expects a response that contains a turbo-frame with the same id. Inertia pages don't have one, so the broken case shows “Content missing”. The fix points the frame at a Hotwire fragment." %>
+      lead: "A Turbo Frame expects a response that contains a turbo-frame with the same id. Inertia pages don't have one, so the broken case shows “Content missing”. The fix points the frame at a Hotwire fragment. The broken link carries ?turbo_demo=broken, so the Inertia layout's visit-control tag is left out for that page only." %>
 
 <section class="space-y-4 rounded-lg border bg-card p-5">
   <h2 class="font-medium">Broken: frame src is an Inertia page (BROKEN DEMO)</h2>
   <%= turbo_frame_tag "broken_frame", class: "block min-h-16" do %>
     <p class="text-sm text-muted-foreground">Empty frame</p>
   <% end %>
-  <%= link_to "Load into frame (BROKEN)", inertia_contact_path(Contact.first), data: { turbo_frame: "broken_frame", testid: "frame-broken" }, class: "btn-danger" %>
+  <%= link_to "Load into frame (BROKEN)", inertia_contact_path(Contact.first, turbo_demo: "broken"), data: { turbo_frame: "broken_frame", testid: "frame-broken" }, class: "btn-danger" %>
 </section>
 
 <section class="space-y-4 rounded-lg border bg-card p-5">

@@ -21,11 +21,27 @@ class Contact < ApplicationRecord
 
   scope :newest_first, -> { order(created_at: :desc, id: :desc) }
 
+  # Live experiment: a create, update or destroy from either side updates both lists.
+  # The Inertia list gets a signal on the "contacts" stream, and reloads its live prop.
+  # The Hotwire list gets a Turbo Stream that replaces its container.
+  after_commit :broadcast_live_updates
+
+  # Demo row for the live experiment. `source` says which side asked for it.
+  def self.create_live_demo!(source)
+    create!(name: "Live #{source} #{SecureRandom.hex(2)}", email: "live-#{SecureRandom.hex(4)}@example.test", kind: "person")
+  end
+
   def self.kinds_for_select
     KINDS.map { |k| [k.capitalize, k] }
   end
 
   private
+
+  def broadcast_live_updates
+    InertiaRails.broadcast("contacts")
+    broadcast_replace_to "live_contacts", target: "hw-live-list", partial: "mixed/live_list",
+                         locals: { contacts: Contact.newest_first.includes(:addresses).to_a }
+  end
 
   def blank_new_address?(attributes)
     attributes["id"].blank? && attributes.except("id", "_destroy").values.all?(&:blank?)

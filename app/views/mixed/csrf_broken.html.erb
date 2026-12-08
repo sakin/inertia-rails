@@ -1,22 +1,22 @@
-<% content_for :title, "CSRF tokens (broken demo)" %>
-<%= render "shared/page_header", world: "Hotwire page", title: "CSRF: a stale token in a hidden field", demo: true,
-      lead: "Each form below carries a stale token in its hidden field. Rails accepts a request when ANY token source is valid. Turbo also sends the csrf-token meta value as a header, so the stale field is ignored in the first form. A plain form (Turbo off) has no header, so Rails rejects it." %>
+<% content_for :title, "CSRF tokens: stale hidden field" %>
+<%= render "shared/page_header", world: "Hotwire page", title: "CSRF: a stale token in a hidden field",
+      lead: "Each form below carries a stale token in its hidden field. This is expected behaviour, not a bug. Turbo sends the csrf-token meta value as an X-CSRF-Token header (observed), and Rails accepts a request when any token source is valid, so the Turbo form is accepted. A plain form (Turbo off) sends no header, so the stale hidden field is the only token, and Rails rejects it with 422." %>
 <section class="space-y-4 rounded-lg border bg-card p-5">
-  <h2 class="font-medium">1. Turbo form, stale hidden field (accepted: Turbo's header wins)</h2>
+  <h2 class="font-medium">1. Turbo form, stale hidden field (accepted: the meta token is sent as a header)</h2>
   <form action="<%= mixed_echo_path %>" method="post" data-testid="csrf-turbo-stale-form" class="space-y-3">
     <input type="hidden" name="authenticity_token" value="stale-token-from-an-earlier-session">
     <button type="submit" class="btn-outline" data-testid="csrf-turbo-stale-submit">Submit (Turbo on)</button>
   </form>
 </section>
 <section class="space-y-4 rounded-lg border bg-card p-5">
-  <h2 class="font-medium">2. BROKEN DEMO: plain form (data-turbo=false), stale hidden field</h2>
+  <h2 class="font-medium">2. Plain form (data-turbo=false), stale hidden field (rejected with 422)</h2>
   <form action="<%= mixed_echo_path %>" method="post" data-turbo="false" data-testid="csrf-broken-form" class="space-y-3">
     <input type="hidden" name="authenticity_token" value="stale-token-from-an-earlier-session">
-    <button type="submit" class="btn-danger" data-testid="csrf-broken-submit">Submit (Turbo off, stale token)</button>
+    <button type="submit" class="btn-outline" data-testid="csrf-broken-submit">Submit (Turbo off, stale token)</button>
   </form>
 </section>
 <section class="space-y-4 rounded-lg border bg-card p-5">
-  <h2 class="font-medium">3. Fix: plain form with the fresh token from this page</h2>
+  <h2 class="font-medium">3. Plain form with the fresh token from this page (accepted)</h2>
   <form action="<%= mixed_echo_path %>" method="post" data-turbo="false" data-testid="csrf-fixed-form" class="space-y-3">
     <input type="hidden" name="authenticity_token" value="<%= form_authenticity_token %>">
     <button type="submit" class="btn-primary" data-testid="csrf-fixed-submit">Submit (Turbo off, fresh token)</button>

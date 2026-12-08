@@ -2,7 +2,8 @@ development:
   adapter: async
 
 test:
-  adapter: test
+  # async, not test: system tests run the server in-process, and the test adapter never delivers to a browser.
+  adapter: async
 
 production:
   adapter: redis

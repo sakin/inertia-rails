@@ -1,6 +1,8 @@
 require "test_helper"
 
 class ContactTest < ActiveSupport::TestCase
+  include ActionCable::TestHelper
+
   test "requires a name of at least two characters and a valid email" do
     contact = Contact.new(name: "A", email: "nope", kind: "person")
     assert_not contact.valid?
@@ -34,5 +36,17 @@ class ContactTest < ActiveSupport::TestCase
     assert_not contact.valid?
     assert_equal 1, contact.addresses.size
     assert contact.addresses.first.errors[:street].any?
+  end
+  test "create, update and destroy each send one Inertia live refresh on the contacts stream" do
+    assert_broadcasts("inertia:contacts", 1) { create_contact }
+    contact = Contact.last
+    assert_broadcasts("inertia:contacts", 1) { contact.update!(phone: "555 0100") }
+    assert_broadcasts("inertia:contacts", 1) { contact.destroy! }
+  end
+
+  test "a live demo row is created with the side that asked for it in its name" do
+    contact = Contact.create_live_demo!("Inertia")
+    assert_match(/\ALive Inertia /, contact.name)
+    assert contact.persisted?
   end
 end

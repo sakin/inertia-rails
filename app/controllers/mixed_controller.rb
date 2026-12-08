@@ -9,7 +9,7 @@ class MixedController < ApplicationController
 
   # Target of the Hotwire form on turbo_drive. It sets a flash and redirects to an Inertia page.
   def turbo_flash_post
-    redirect_to inertia_flash_path, notice: "Flash set by a HOTWIRE form, shown on an INERTIA page."
+    redirect_to inertia_flash_path(turbo_demo: params[:turbo_demo].presence), notice: "Flash set by a HOTWIRE form, shown on an INERTIA page."
   end
 
   def frames; end
@@ -42,5 +42,21 @@ class MixedController < ApplicationController
 
   def echo
     redirect_to mixed_csrf_path, notice: "POST accepted. The CSRF token was valid."
+  end
+
+  # Live experiment, Hotwire side: the Hotwire list next to an Inertia list (an iframe).
+  def live_updates
+    @contacts = Contact.newest_first.includes(:addresses).to_a
+  end
+
+  # Adds a row from the Hotwire side. The list updates through the broadcast, not this response.
+  def live_add
+    contact = Contact.create_live_demo!("Hotwire")
+    respond_to do |format|
+      format.turbo_stream do
+        render turbo_stream: turbo_stream.update("live-flash", "Added #{contact.name} from the Hotwire side.")
+      end
+      format.html { redirect_to mixed_live_updates_path, notice: "Added #{contact.name}." }
+    end
   end
 end
