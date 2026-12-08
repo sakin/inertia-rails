@@ -1,0 +1,16 @@
+/*
+ * BROKEN DEMO stylesheet (used only by /mixed/css-broken).
+ * It is written the way old global CSS often is: plain selectors, NO @layer.
+ * Unlayered rules beat every Tailwind utility (utilities live in a cascade layer),
+ * so these rules repaint the shadcn buttons and links on the page.
+ */
+button, a.legacy-target {
+  background: #ff4fa3;
+  color: #fff8e1;
+  border-radius: 0;
+  font-family: Georgia, serif;
+}
+a {
+  color: #0a7d5a;
+  text-decoration: underline wavy;
+}

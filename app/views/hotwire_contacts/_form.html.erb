@@ -1,0 +1,83 @@
+<%= form_with model: contact, url: (contact.new_record? ? hotwire_contacts_path : hotwire_contact_path(contact)),
+      multipart: true, id: "hotwire_contact_form", class: "space-y-6",
+      data: { controller: "dependent-fields" } do |f| %>
+  <% if contact.errors.any? %>
+    <div role="alert" data-testid="form-errors" class="rounded-md border border-red-300 bg-red-50 p-3 text-sm text-red-900">
+      <p class="font-medium">Please fix <%= pluralize(contact.errors.count, "problem") %> before saving:</p>
+      <ul class="list-disc pl-5">
+        <% contact.errors.full_messages.each do |message| %><li><%= message %></li><% end %>
+      </ul>
+    </div>
+  <% end %>
+
+  <div class="grid gap-4 sm:grid-cols-2">
+    <div class="space-y-1.5">
+      <%= f.label :name, class: "text-sm font-medium" %>
+      <%= f.text_field :name, class: "field", data: { testid: "hw-name" } %>
+    </div>
+
+    <div class="space-y-1.5">
+      <%= f.label :email, class: "text-sm font-medium" %>
+      <%= f.email_field :email, class: "field", data: { testid: "hw-email", controller: "live-validation",
+            live_validation_url_value: validate_hotwire_contacts_path, live_validation_field_value: "email",
+            action: "input->live-validation#check" } %>
+      <p id="email-error" class="text-sm text-red-700" data-testid="hw-email-live-error"></p>
+    </div>
+
+    <div class="space-y-1.5">
+      <%= f.label :phone, class: "text-sm font-medium" %>
+      <%= f.telephone_field :phone, class: "field" %>
+    </div>
+
+    <div class="space-y-1.5">
+      <%= f.label :kind, class: "text-sm font-medium" %>
+      <%= f.select :kind, Contact.kinds_for_select, {}, class: "field", data: { testid: "hw-kind",
+            dependent_fields_target: "kind", action: "change->dependent-fields#toggle" } %>
+    </div>
+
+    <div class="space-y-1.5 sm:col-span-2" data-dependent-fields-target="company" data-testid="hw-company-wrapper">
+      <%= f.label :company, class: "text-sm font-medium" %>
+      <%= f.text_field :company, class: "field", data: { testid: "hw-company" } %>
+      <p class="text-xs text-muted-foreground">Shown only when kind is “company” (dependent field, Stimulus).</p>
+    </div>
+
+    <div class="space-y-1.5">
+      <%= f.label :avatar, "Avatar (PNG, JPEG, GIF or WebP, 2 MB max)", class: "text-sm font-medium" %>
+      <%= f.file_field :avatar, accept: "image/*", class: "field file:mr-3 file:rounded file:border-0 file:bg-muted file:px-3 file:py-1", data: { testid: "hw-avatar" } %>
+      <p class="text-xs text-muted-foreground">Native upload. Turbo has no upload progress event, so none is shown.</p>
+    </div>
+
+    <label class="flex items-center gap-2 text-sm font-medium sm:col-span-2">
+      <%= f.check_box :vip, class: "size-4" %> VIP contact
+    </label>
+
+    <div class="space-y-1.5 sm:col-span-2">
+      <%= f.label :notes, class: "text-sm font-medium" %>
+      <%= f.text_area :notes, rows: 3, class: "field min-h-20" %>
+    </div>
+  </div>
+
+  <fieldset class="space-y-3 rounded-lg border p-4" data-controller="nested-fields" data-testid="hw-addresses">
+    <legend class="px-1 text-sm font-medium">Addresses (nested fields, Stimulus add and remove)</legend>
+
+    <div data-nested-fields-target="container" class="space-y-3">
+      <%= f.fields_for :addresses do |af| %>
+        <%= render "hotwire_contacts/address_fields", af: af %>
+      <% end %>
+    </div>
+
+    <template data-nested-fields-target="template">
+      <%= f.fields_for :addresses, Address.new, child_index: "NEW_RECORD" do |af| %>
+        <%= render "hotwire_contacts/address_fields", af: af %>
+      <% end %>
+    </template>
+
+    <button type="button" data-action="nested-fields#add" data-testid="hw-add-address"
+            class="btn-outline">Add address</button>
+  </fieldset>
+
+  <div class="flex items-center gap-3">
+    <button type="submit" class="btn-primary" data-testid="hw-submit">Save contact</button>
+    <%= link_to "Cancel", (contact.new_record? ? hotwire_contacts_path : hotwire_contact_path(contact)), class: "text-sm underline" %>
+  </div>
+<% end %>

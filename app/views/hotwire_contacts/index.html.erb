@@ -1,0 +1,29 @@
+<% content_for :title, "Contacts (Hotwire)" %>
+<%= render "shared/page_header", world: "Hotwire page", title: "Contacts (Hotwire)",
+      lead: "The same resource as the Inertia pages. Deletes answer with a Turbo Stream, so the row is removed without a page change." %>
+
+<div class="flex justify-end">
+  <%= link_to "New contact (Hotwire)", new_hotwire_contact_path, class: "btn-primary", data: { testid: "hw-new" } %>
+</div>
+
+<div class="overflow-x-auto rounded-lg border bg-card">
+  <table class="w-full text-sm">
+    <thead class="bg-muted/50 text-left">
+      <tr><th class="px-3 py-2 font-medium">Name</th><th class="px-3 py-2 font-medium">Email</th><th class="px-3 py-2 font-medium">Kind</th><th class="px-3 py-2"></th></tr>
+    </thead>
+    <tbody id="contacts">
+      <% @contacts.each do |contact| %>
+        <tr id="<%= dom_id(contact) %>" class="border-t" data-testid="hw-row">
+          <td class="px-3 py-2"><%= link_to contact.name, hotwire_contact_path(contact), class: "underline-offset-4 hover:underline" %></td>
+          <td class="px-3 py-2 text-muted-foreground"><%= contact.email %></td>
+          <td class="px-3 py-2"><%= contact.kind %></td>
+          <td class="px-3 py-2 text-right">
+            <%= button_to "Delete", hotwire_contact_path(contact), method: :delete,
+                  form: { data: { turbo_confirm: "Delete #{contact.name}?" } },
+                  class: "btn-danger", data: { testid: "hw-delete-#{contact.id}" } %>
+          </td>
+        </tr>
+      <% end %>
+    </tbody>
+  </table>
+</div>

@@ -1,0 +1,4 @@
+<% content_for :title, "New contact (Hotwire)" %>
+<%= render "shared/page_header", world: "Hotwire page", title: "New contact (form_with + Turbo + Stimulus)",
+      lead: "Failed submissions re-render this page with status 422, which is how Turbo expects errors. Live email validation calls a Turbo Stream endpoint." %>
+<section class="rounded-lg border bg-card p-5"><%= render "hotwire_contacts/form", contact: @contact %></section>

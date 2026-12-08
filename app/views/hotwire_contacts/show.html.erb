@@ -1,0 +1,10 @@
+<% content_for :title, @contact.name %>
+<%= render "shared/page_header", world: "Hotwire page", title: @contact.name %>
+<div id="contact_summary">
+  <%= render "hotwire_contacts/summary", contact: @contact %>
+</div>
+<div class="flex flex-wrap items-center gap-3">
+  <%= render "hotwire_contacts/editor_frame", contact: @contact %>
+  <%= link_to "Back to list", hotwire_contacts_path, class: "text-sm underline" %>
+  <%= link_to "Same contact in the Inertia world", inertia_contact_path(@contact), data: { turbo: false }, class: "text-sm underline" %>
+</div>

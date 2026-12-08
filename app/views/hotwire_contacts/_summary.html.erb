@@ -1,0 +1,22 @@
+<article class="rounded-lg border bg-card p-5 space-y-3" data-testid="hw-summary">
+  <div class="flex items-start gap-4">
+    <% if contact.avatar.attached? %>
+      <%= image_tag contact.avatar, alt: "", class: "size-16 rounded-full object-cover" %>
+    <% else %>
+      <div class="flex size-16 items-center justify-center rounded-full bg-muted text-lg font-semibold">
+        <%= contact.name.first(2).upcase %>
+      </div>
+    <% end %>
+    <div class="space-y-1">
+      <h2 class="text-lg font-semibold"><%= contact.name %> <% if contact.vip %><span class="badge-vip">VIP</span><% end %></h2>
+      <p class="text-sm text-muted-foreground"><%= contact.email %> · <%= contact.phone.presence || "no phone" %></p>
+      <p class="text-sm"><%= contact.kind.capitalize %><%= " · #{contact.company}" if contact.company.present? %></p>
+    </div>
+  </div>
+  <% if contact.notes.present? %><p class="text-sm"><%= contact.notes %></p><% end %>
+  <ul class="space-y-1 text-sm">
+    <% contact.addresses.each do |address| %>
+      <li><%= address.label.presence&.capitalize %> <%= address.street %>, <%= address.city %> <%= address.postcode %></li>
+    <% end %>
+  </ul>
+</article>

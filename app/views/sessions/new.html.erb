@@ -1,0 +1,24 @@
+<% content_for :title, "Sign-in (Hotwire)" %>
+<%= render "shared/page_header", world: "Hotwire page", title: "Sign-in (session and auth state)",
+      lead: "Signing in rotates the session and CSRF token (reset_session). Shared props and the Hotwire nav both read the same session. Use the Inertia session page to see the same user from React." %>
+
+<section class="rounded-lg border bg-card p-5 space-y-4">
+  <h2 class="font-medium">Sign in as a seeded user</h2>
+  <div class="flex flex-wrap gap-3">
+    <% @users.each do |user| %>
+      <%= button_to "Sign in as #{user.name}", sign_in_path, params: { user_id: user.id },
+            class: "inline-flex h-9 items-center rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground hover:opacity-90",
+            data: { testid: "sign-in-#{user.id}" } %>
+    <% end %>
+    <%= button_to "Sign out", sign_out_path, method: :delete,
+          class: "inline-flex h-9 items-center rounded-md border px-4 text-sm font-medium hover:bg-muted",
+          data: { testid: "sign-out" } %>
+  </div>
+  <p class="text-sm text-muted-foreground">
+    Currently: <strong data-testid="session-state"><%= current_user&.name || "nobody" %></strong>
+  </p>
+  <p class="text-sm">
+    Next: <%= link_to "Open the Inertia session page", inertia_session_path, data: { turbo: false }, class: "underline" %>
+    (it should show the same user, with no reload needed).
+  </p>
+</section>

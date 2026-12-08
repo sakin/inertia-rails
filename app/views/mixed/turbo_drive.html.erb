@@ -1,0 +1,30 @@
+<% content_for :title, "Turbo Drive into Inertia" %>
+<%= render "shared/page_header", world: "Hotwire page", title: "Turbo Drive meets an Inertia page",
+      lead: "Turbo Drive intercepts ordinary links and forms. An Inertia page does not load Turbo, and it uses its own router. Here Turbo visits an Inertia page, and the Inertia page is shown with Turbo active. The Back button case is on the next experiment." %>
+
+<section class="space-y-4 rounded-lg border bg-card p-5">
+  <h2 class="font-medium">Links</h2>
+  <div class="flex flex-wrap gap-3">
+    <%= link_to "Inertia contacts (Turbo Drive, default)", inertia_contacts_path, class: "btn-outline", data: { testid: "turbo-link-default" } %>
+    <%= link_to "Inertia contacts (data-turbo=false)", inertia_contacts_path, class: "btn-outline", data: { turbo: false, testid: "turbo-link-fixed" } %>
+  </div>
+</section>
+
+<section class="space-y-4 rounded-lg border bg-card p-5">
+  <h2 class="font-medium">Hotwire form that redirects to an Inertia page</h2>
+  <div class="flex flex-wrap gap-3">
+    <%= button_to "Submit (Turbo, default) → Inertia flash page", mixed_turbo_flash_path,
+          class: "btn-primary", data: { testid: "turbo-form-default" } %>
+    <%= button_to "Submit (data-turbo=false) → Inertia flash page", mixed_turbo_flash_path,
+          form: { data: { turbo: false } }, class: "btn-outline", data: { testid: "turbo-form-fixed" } %>
+  </div>
+</section>
+
+<section class="space-y-2 rounded-lg border bg-card p-5 text-sm">
+  <h2 class="font-medium">What we saw in the browser runs</h2>
+  <ul class="list-disc space-y-1 pl-5" data-testid="turbo-observed">
+    <li>Turbo link into an Inertia page: the document is not reloaded, the React app mounts, and the Inertia links keep working.</li>
+    <li>Turbo form redirecting to an Inertia page: the flash shows. Both the Turbo and plain versions work for this visit.</li>
+    <li>Each Inertia module ran once per page load, and Turbo did not re-run it on the Turbo visit.</li>
+  </ul>
+</section>

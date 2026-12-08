@@ -1,0 +1,19 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <%= inertia_meta_tags(default_title: "Inertia Forms Lab") %>
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <link rel="icon" href="/icon.svg" type="image/svg+xml">
+    <meta name="application-name" content="Inertia Forms Lab">
+    <%= csrf_meta_tags %>
+
+    <%= vite_react_refresh_tag %>
+    <%= vite_client_tag %>
+    <%= vite_stylesheet_tag "application" %>
+    <%= vite_typescript_tag "inertia.tsx" %>
+  </head>
+
+  <body class="min-h-screen bg-background text-foreground antialiased" data-inertia-layout="true">
+    <%= yield %>
+  </body>
+</html>

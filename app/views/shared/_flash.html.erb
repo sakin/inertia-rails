@@ -1,0 +1,10 @@
+<% if notice.present? %>
+  <div role="status" data-testid="flash-notice" class="rounded-md border border-green-300 bg-green-50 px-4 py-3 text-sm text-green-900">
+    <%= notice %>
+  </div>
+<% end %>
+<% if alert.present? %>
+  <div role="alert" data-testid="flash-alert" class="rounded-md border border-red-300 bg-red-50 px-4 py-3 text-sm text-red-900">
+    <%= alert %>
+  </div>
+<% end %>

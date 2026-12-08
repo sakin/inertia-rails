@@ -1,0 +1,28 @@
+# Ruby / Rails
+/.bundle
+/log/*
+!/log/.keep
+/tmp/*
+!/tmp/.keep
+/storage/*
+!/storage/.keep
+/db/*.sqlite3
+/db/*.sqlite3-*
+/public/assets
+/coverage/
+/.byebug_history
+/config/master.key
+/config/credentials/*.key
+*.swp
+.DS_Store
+.env*
+
+# Vite / Node
+/node_modules
+/public/vite-*
+/.vite/
+npm-debug.log*
+
+# Editors
+/.idea
+/.vscode

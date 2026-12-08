@@ -1,0 +1,14 @@
+<% content_for :title, "Mixed pages" %>
+<%= render "shared/page_header", world: "Hotwire page (mixed overview)", title: "Mixed pages: Hotwire and Inertia together",
+      lead: "This app runs two front-end worlds. Hotwire pages are ERB, use Turbo Drive, and load hotwire.ts. Inertia pages are React, load inertia.tsx, and use Inertia links. Each experiment below tests one boundary between them." %>
+
+<section class="grid gap-3 sm:grid-cols-2">
+  <%= link_to "Turbo Drive into an Inertia page, and forms into one", mixed_turbo_drive_path, class: "rounded-lg border bg-card p-4 underline-offset-4 hover:underline" %>
+  <%= link_to "Back and forward with Turbo snapshots (BROKEN + fix)", mixed_back_forward_path, class: "rounded-lg border bg-card p-4 underline-offset-4 hover:underline" %>
+  <%= link_to "Turbo Frames pointing at an Inertia page (BROKEN + fix)", mixed_frames_path, class: "rounded-lg border bg-card p-4 underline-offset-4 hover:underline" %>
+  <%= link_to "Inertia page inside the Hotwire layout (both bundles)", mixed_inertia_in_hotwire_path, class: "rounded-lg border bg-card p-4 underline-offset-4 hover:underline" %>
+  <%= link_to "CSS bundle collision (BROKEN + fix)", mixed_css_broken_path, class: "rounded-lg border bg-card p-4 underline-offset-4 hover:underline" %>
+  <%= link_to "CSRF tokens (BROKEN + fix)", mixed_csrf_path, class: "rounded-lg border bg-card p-4 underline-offset-4 hover:underline" %>
+  <%= link_to "Session and auth state across both worlds", sign_in_path, class: "rounded-lg border bg-card p-4 underline-offset-4 hover:underline" %>
+  <%= link_to "Crossing from Inertia to Hotwire (BROKEN + fix)", inertia_flash_path, data: { turbo: false }, class: "rounded-lg border bg-card p-4 underline-offset-4 hover:underline" %>
+</section>

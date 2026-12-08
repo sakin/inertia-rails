@@ -1,0 +1,92 @@
+<% content_for :title, "Inertia Forms Lab" %>
+<%= render "shared/page_header", world: "Hotwire page (landing)", title: "Inertia Rails forms and Hotwire crossings",
+      lead: "Each experiment below has a link, what to click, and what to expect. Pages are seeded (#{@contacts_count} contacts). Experiments marked BROKEN DEMO are broken on purpose, and each one sits next to its fix. Links into Inertia pages from this Hotwire page opt out of Turbo, except in the Turbo experiments. FINDINGS.md has the written conclusions." %>
+
+<% sections = [
+  {
+    title: "A. Forms, Inertia side (React + shadcn/ui)",
+    items: [
+      { path: inertia_contacts_path, name: "Contacts list (Inertia)", demo: nil,
+        click: "Click “Delete” on a row and confirm. Use Edit or Show to open a contact.",
+        expect: "The row is removed with no full page load, and a flash message appears (flash is a shared prop)." },
+      { path: new_inertia_contact_path, name: "New contact with the <Form> component", demo: nil,
+        click: "Submit empty. Then choose kind = company (dependent field), add addresses (nested array), pick an avatar, and submit.",
+        expect: "Server errors come back as props after a redirect (no 422). The company field appears only for companies. On success you land on the Show page with a flash." },
+      { path: inertia_new_live_contact_path, name: "Live validation with useForm + Precognition", demo: nil,
+        click: "Enter katherine@example.test in Email and tab out. Enter a one-letter name and tab out.",
+        expect: "Each field is validated on blur with a validate-only request (Precognition header). A duplicate email shows an error, and nothing is saved. Draft notes survive Back/Forward (useRemember)." },
+      { path: inertia_contacts_path, name: "Edit contact with useForm (dirty, reset, error bag)", demo: nil,
+        click: "Open Edit. Change the phone (dirty badge appears), press Reset. Submit the Add address box with a blank street.",
+        expect: "Reset restores the saved values. The address error shows only in the Add address box (errorBag=address). The main form keeps its own errors." },
+      { path: inertia_session_path, name: "Session page (shared props, React sign-out)", demo: nil,
+        click: "Sign in from the Sign-in page, then open this page. Use “Sign out from React”.",
+        expect: "current_user is a shared prop from the same session. Sign-out sends you to the Hotwire Sign-in page with a full browser visit (see section C)." },
+      { path: inertia_flash_path, name: "Crossing from Inertia to Hotwire (flash, Link, form)", demo: "partial",
+        click: "Try the BROKEN form and the BROKEN Link, then the fixed form and the plain link.",
+        expect: "The broken cases open a dialog that shows the Hotwire page, and nothing navigates. The fixed cases do a real browser visit and show the flash." }
+    ]
+  },
+  {
+    title: "B. Forms, Hotwire side (ERB + Turbo + Stimulus)",
+    items: [
+      { path: hotwire_contacts_path, name: "Contacts list (Hotwire)", demo: nil,
+        click: "Delete a row. Turbo asks for confirmation first.",
+        expect: "The row is removed by a Turbo Stream response, and the flash is updated the same way." },
+      { path: new_hotwire_contact_path, name: "New contact with form_with, Turbo and Stimulus", demo: nil,
+        click: "Submit empty, which re-renders with 422. Set kind = company. Add an address. Type katherine@example.test in Email.",
+        expect: "Errors come back as 422 HTML. The live email check answers with a Turbo Stream. Address rows come from a Stimulus template. Turbo gives no upload progress." },
+      { path: hotwire_contact_path(Contact.first), name: "Contact show and inline edit (Turbo Frame)", demo: nil,
+        click: "Open a contact and press “Edit inline”.",
+        expect: "The edit form loads inside the contact_editor frame. Saving answers with a Turbo Stream that replaces the summary card." }
+    ]
+  },
+  {
+    title: "C. Mixed pages (Hotwire and Inertia together)",
+    items: [
+      { path: mixed_path, name: "Mixed overview (start here)", demo: nil,
+        click: "Read it, then open each experiment below.",
+        expect: "The shared nav links both worlds. Inertia links opt out of Turbo (data-turbo=false)." },
+      { path: mixed_turbo_drive_path, name: "Turbo Drive into an Inertia page (link and form)", demo: nil,
+        click: "Click the default link, then the data-turbo=false link. Submit the Turbo form and the plain form.",
+        expect: "Both paths reach the Inertia page. The default Turbo visit keeps the React app working, and the flash appears. The Back button behaviour is in the next experiment." },
+      { path: mixed_back_forward_path, name: "Back and forward with Turbo snapshots", demo: "partial",
+        click: "Follow the scenario in the BROKEN block (Hotwire → Inertia → Hotwire → Back), then the fixed block.",
+        expect: "BROKEN: after Back, the Hotwire page's content shows under the Inertia URL, and React does not respond. Fixed: Back shows the Inertia page with React working." },
+      { path: mixed_frames_path, name: "Turbo Frame pointing at an Inertia page", demo: "partial",
+        click: "Press “Load into frame” for the broken and the fixed case.",
+        expect: "Broken: “Content missing”, because the Inertia page has no matching frame. Fixed: the frame loads a Hotwire fragment." },
+      { path: mixed_inertia_in_hotwire_path, name: "Inertia page inside the Hotwire layout (both bundles)", demo: nil,
+        click: "Open the page. Click a contact name. Check the boot counters.",
+        expect: "In our runs it works. Both entrypoints load, and the counters show each module ran once. The Turbo and Inertia pages are still separate apps." },
+      { path: mixed_css_broken_path, name: "CSS bundle collision", demo: "partial",
+        click: "Compare the sample button and link on the broken page with the fixed page.",
+        expect: "Broken: unlayered global CSS overrides the Tailwind/shadcn button. Fixed: the same rules inside @layer legacy, so the button keeps its styles." },
+      { path: mixed_csrf_path, name: "CSRF tokens (Turbo and plain forms)", demo: "partial",
+        click: "Submit the working form. Open the CSRF demo page and submit its three forms.",
+        expect: "A Turbo form with a stale hidden token is still accepted (Turbo requests are accepted, so the stale field is ignored). A plain form with a stale token gets 422 InvalidAuthenticityToken. The fresh-token form is accepted." },
+      { path: sign_in_path, name: "Session and auth state across both worlds", demo: nil,
+        click: "Sign in as a seeded user, open the Inertia session page, sign out from React, then sign out from the Hotwire page.",
+        expect: "Both worlds read the same session. Signing in rotates the CSRF token. The React sign-out lands on the Hotwire page with a full visit." }
+    ]
+  }
+] %>
+
+<% sections.each do |section| %>
+  <section class="space-y-3">
+    <h2 class="text-lg font-semibold"><%= section[:title] %></h2>
+    <div class="grid gap-3">
+      <% section[:items].each do |item| %>
+        <article class="rounded-lg border bg-card p-4 space-y-2" data-experiment="<%= item[:name] %>">
+          <div class="flex flex-wrap items-center gap-2">
+            <%= link_to item[:name], item[:path], class: "font-medium underline-offset-4 hover:underline", data: { turbo: (item[:path].to_s.start_with?("/inertia") ? false : nil) } %>
+            <% if item[:demo] == "partial" %>
+              <span class="rounded bg-red-100 px-2 py-0.5 text-xs font-semibold text-red-900">includes BROKEN DEMO</span>
+            <% end %>
+          </div>
+          <p class="text-sm"><span class="font-medium">Click:</span> <%= item[:click] %></p>
+          <p class="text-sm text-muted-foreground"><span class="font-medium text-foreground">Expect:</span> <%= item[:expect] %></p>
+        </article>
+      <% end %>
+    </div>
+  </section>
+<% end %>

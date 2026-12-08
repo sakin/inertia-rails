@@ -1,0 +1,4 @@
+<%= turbo_frame_tag "contact_editor" do %>
+  <%= link_to "Edit inline (loads the edit form inside this Turbo Frame)", edit_hotwire_contact_path(contact),
+        class: "btn-outline", data: { testid: "hw-edit-link" } %>
+<% end %>

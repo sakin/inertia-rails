@@ -1,0 +1,31 @@
+<% content_for :title, "Back and forward" %>
+<%= render "shared/page_header", world: "Hotwire page", title: "Back and forward, and the browser cache",
+      lead: "Turbo keeps a snapshot of each page it leaves, and restores that snapshot on Back. An Inertia page's React state and event handlers are not in a snapshot. Inertia uses its own history state, so its own Back works. The mix can break." %>
+
+<section class="space-y-4 rounded-lg border bg-card p-5">
+  <div class="flex flex-wrap items-center gap-2">
+    <h2 class="font-medium">Scenario: Hotwire → Inertia → Hotwire → Back</h2>
+    <span class="rounded bg-red-100 px-2 py-0.5 text-xs font-semibold text-red-900" data-testid="demo-label">BROKEN DEMO (default link)</span>
+  </div>
+  <ol class="list-decimal space-y-1 pl-5 text-sm">
+    <li>Click “Inertia contacts (Turbo)” below. This is a normal Turbo visit.</li>
+    <li>On the Inertia list, Turbo visits “Hotwire contacts” (click the link in the Hotwire nav).</li>
+    <li>Press the browser Back button.</li>
+  </ol>
+  <%= link_to "Inertia contacts (Turbo, default link)", inertia_contacts_path, class: "btn-danger", data: { testid: "bf-to-inertia" } %>
+</section>
+
+<section class="space-y-4 rounded-lg border bg-card p-5">
+  <div class="flex flex-wrap items-center gap-2">
+    <h2 class="font-medium">Same scenario, fixed</h2>
+    <span class="rounded bg-muted px-2 py-0.5 text-xs font-medium text-muted-foreground">fix</span>
+  </div>
+  <p class="text-sm">The link to the Inertia page opts out of Turbo (<code>data-turbo="false"</code>), so the Inertia page is always a full load and is never restored from a Turbo snapshot.</p>
+  <%= link_to "Inertia contacts (data-turbo=false)", inertia_contacts_path, data: { turbo: false, testid: "bf-to-inertia-fixed" }, class: "btn-primary" %>
+  <%= link_to "Hotwire contacts (Turbo)", hotwire_contacts_path, class: "btn-outline", data: { testid: "bf-to-hotwire" } %>
+</section>
+
+<section class="space-y-2 rounded-lg border bg-card p-5 text-sm">
+  <h2 class="font-medium">Observed</h2>
+  <p data-testid="bf-observed">Recorded in FINDINGS.md after the browser run.</p>
+</section>

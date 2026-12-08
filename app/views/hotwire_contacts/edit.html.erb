@@ -1,0 +1,5 @@
+<% content_for :title, "Edit #{@contact.name}" %>
+<%= render "shared/page_header", world: "Hotwire page", title: "Edit #{@contact.name}" %>
+<%= turbo_frame_tag "contact_editor" do %>
+  <section class="rounded-lg border bg-card p-5"><%= render "hotwire_contacts/form", contact: @contact %></section>
+<% end %>

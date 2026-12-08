@@ -1,0 +1,13 @@
+<% content_for :title, "CSRF tokens" %>
+<%= render "shared/page_header", world: "Hotwire page", title: "CSRF tokens across the two worlds",
+      lead: "Rails checks the authenticity token on every non-GET request. Hotwire forms send it as the hidden field authenticity_token and as the csrf-token meta tag. Inertia requests use the XSRF-TOKEN cookie, which Inertia sends back in a header." %>
+<section class="space-y-4 rounded-lg border bg-card p-5">
+  <h2 class="font-medium">Working form (fresh token, Turbo on)</h2>
+  <%= button_to "POST to /mixed/echo", mixed_echo_path, class: "btn-primary", data: { testid: "csrf-ok" } %>
+  <p class="text-sm text-muted-foreground" data-testid="csrf-meta">Token prefix in this page: <%= form_authenticity_token.first(8) %>…</p>
+</section>
+<section class="space-y-4 rounded-lg border bg-card p-5">
+  <h2 class="font-medium">Stale tokens (BROKEN DEMO and what Turbo does)</h2>
+  <p class="text-sm">The demo page has three forms: a Turbo form with a stale hidden token, a plain form with a stale token, and a plain form with a fresh token.</p>
+  <%= link_to "Open the CSRF demo page", mixed_csrf_broken_path, class: "btn-danger", data: { testid: "csrf-broken-link" } %>
+</section>
