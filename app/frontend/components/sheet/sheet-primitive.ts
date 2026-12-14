@@ -160,11 +160,14 @@ export const sheet = definePrimitive({
             api.edit.keydown(event as KeyboardEvent, cellId(props.row, props.col)) ||
             api.range.keydown(event as KeyboardEvent)),
         dblclick: (event, { api, props }) => {
+          // Needed: a double-click on the arrow would start the text editor and unmount the dropdown.
           if ((event.target as HTMLElement).closest(INSIDE_CELL_WIDGETS)) return
           api.edit.dblclick(event as MouseEvent, cellId(props.row, props.col))
         },
         pointerdown: (event, { api, props }) => {
-          if ((event.target as HTMLElement).closest(INSIDE_CELL_WIDGETS)) return // the editor, the arrow and the open list handle their own presses
+          // Needed: the open list sits inside this td in the DOM, so its presses bubble here, and cellRange.pointerdown
+          // would pull focus out of the list (closing it before the click lands) and start a drag over the cell behind.
+          if ((event.target as HTMLElement).closest(INSIDE_CELL_WIDGETS)) return
           api.range.pointerdown(event as PointerEvent, props)
         },
       },

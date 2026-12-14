@@ -37,6 +37,7 @@ export function SelectCellDropdown({
       value={options.includes(value) ? value : null}
       onValueChange={(next) => next != null && onPick(next as string)}
       controller={controller}
+      modal={false} // an outside press must reach the cell under it, so one click closes the list AND selects that cell
     >
       <SelectTrigger
         tabIndex={-1}

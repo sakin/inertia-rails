@@ -340,6 +340,18 @@ class SpreadsheetTest < ApplicationSystemTestCase
     assert_no_selector "[data-cell][data-selected]"
   end
 
+  test "with the list open, one click on another cell closes it and selects that cell" do
+    cell("G1").click
+    press [ :alt, :down ]
+    assert_selector "[data-testid=select-list]"
+    cell("B3").click
+    assert_no_selector "[data-testid=select-list]"
+    assert_equal "B3", focused_cell
+    assert_equal "Done", Sheet.default.cells[0][6], "nothing was picked"
+    press :down
+    assert_equal "B4", focused_cell
+  end
+
   private
 
   # minitest/mock is not available, so swap Sheet.column_error by hand. The browser's Puma server runs in this process.
