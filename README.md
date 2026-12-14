@@ -77,37 +77,41 @@ Demo switch: the BROKEN links on the /mixed pages add `?turbo_demo=broken`. That
 
 The repo has a multi-stage `Dockerfile` (Ruby 4.0.10 and Node 24.22.2, matching `.mise.toml`; Vite production bundle built at image build time). It runs one container with Puma on port 3000, as a non-root user. TLS is terminated by Traefik in front, and the app trusts that (`assume_ssl`, `force_ssl`; `/up` is excluded from the redirect so health checks work).
 
-**Warning: the demo sign-in has no passwords, and the spreadsheet and uploads are open to anyone.** Do not put this on the public internet as is. Turn on Coolify's basic auth for the app (Configuration, Advanced, HTTP Basic Auth), or keep it private. If basic auth is on, the health check below must be off or allowed through, because Coolify's check does not send credentials.
+> **Warning: the demo sign-in has no passwords, and the spreadsheet and uploads are open to anyone.** Do not put this on the public internet as is. Turn on Coolify's basic auth for the app (it also covers the Action Cable websocket path), or keep it private.
 
 1. New resource, from your Git repository, **Build Pack: Dockerfile** (Dockerfile location `/Dockerfile`).
 2. **Ports Exposes: `3000`**. Set your domain; Coolify and Traefik handle HTTPS.
-3. **Health check:** path `/up`, port `3000`, scheme `http`. (The container has no curl, so use Coolify's HTTP check from the proxy side, not a command inside the container.)
+3. **Health check:** enable it with path `/up`, port `3000`, scheme `http`. Coolify runs the check inside the container, and the image has `curl` installed for that (the `Dockerfile` also has its own `HEALTHCHECK` on `/up`, with a 30 second start period). It works with basic auth turned on, because it never goes through the proxy.
 4. **Environment variables** (runtime, not build time):
 
    | Variable | Value |
    | --- | --- |
-   | `RAILS_MASTER_KEY` | the contents of your local `config/master.key` (mark as secret) |
+   | `SECRET_KEY_BASE` | **set this.** A long random string, for example the output of `openssl rand -hex 64`. Mark it as a secret and do **not** tick "Build Variable" (runtime only). Keep the value the same across deploys, or everyone's session is logged out. |
    | `RAILS_ENV` | `production` (the image already sets it) |
    | `RAILS_LOG_TO_STDOUT` | `1` (the image already sets it; the app logs to stdout either way) |
    | `RAILS_MAX_THREADS` | optional, default 3 |
    | `RAILS_LOG_LEVEL` | optional, default `info` |
 
-   The image contains no master key (`config/master.key` is gitignored and in `.dockerignore`). Alternative: this app does not read anything from encrypted credentials, so you can set `SECRET_KEY_BASE` (any long random string, for example `openssl rand -hex 64`) instead of `RAILS_MASTER_KEY`. Keep it the same across deploys, or sessions are lost. This was tested: the container runs with only `SECRET_KEY_BASE`.
+   `RAILS_MASTER_KEY` is not needed: the app reads nothing from encrypted credentials, and this was tested (the container runs with only `SECRET_KEY_BASE`). The image contains no master key (`config/master.key` is gitignored and in `.dockerignore`).
 5. **Persistent storage** (this is required, the SQLite database and uploaded files live there):
    1. Open the application, **Persistent Storage**, **Add**.
    2. Type: **Volume** (a Docker named volume). Name: for example `inertia-rails-storage`.
    3. **Destination Path: `/rails/storage`**. Leave Source empty for a named volume.
    4. Save, then deploy. The image creates `/rails/storage` owned by the app user (uid 1000), so a new named volume is writable on first use. If you use a bind mount (host directory) instead, run `chown 1000:1000` on that directory first.
-6. **One instance only.** SQLite lives on one volume, and Action Cable uses the `async` adapter inside the Puma process (`config/cable.yml`), so live updates only reach browsers connected to the same container. Do not scale replicas. For more than one instance you would need a shared database and a shared cable adapter (Redis or Solid Cable, see the comment in `config/cable.yml`).
+6. **One instance only.** SQLite lives on one volume, and Action Cable uses the `async` adapter inside the Puma process (`config/cable.yml`), so live updates only reach browsers connected to the same container. Do not scale replicas. Rolling updates briefly run the old and the new container on the same volume, so keep migrations backwards compatible, or accept a few seconds of errors during a deploy. For more than one instance you would need a shared database and a shared cable adapter (Redis or Solid Cable, see the comment in `config/cable.yml`).
 
 On start, the entrypoint (`bin/docker-entrypoint`) runs `bin/rails db:prepare`: a brand new database gets the schema and the demo seeds, an existing database only gets pending migrations. A redeploy never re-seeds or wipes data.
 
-Try the image locally (pass the key without printing it):
+**Troubleshooting:** if seeding fails on the very first boot, the schema already exists, so the next boot will not re-seed. Open the Coolify terminal for the app and run `bin/rails db:seed` (it is safe to run more than once).
+
+**Backups:** nothing backs up the volume by default. Back up the database with `sqlite3 storage/production.sqlite3 ".backup /path/backup.sqlite3"`, not with `cp` while the app is running. Uploaded files are plain files under `storage/`.
+
+Try the image locally:
 
 ```sh
 podman build -t inertia-rails .     # or docker build
-RAILS_MASTER_KEY="$(cat config/master.key)" podman run --rm -p 3000:3000 \
-  -v inertia-rails-storage:/rails/storage -e RAILS_MASTER_KEY inertia-rails
+podman run --rm -p 3000:3000 -v inertia-rails-storage:/rails/storage \
+  -e SECRET_KEY_BASE="$(openssl rand -hex 64)" inertia-rails
 curl localhost:3000/up
 ```
 

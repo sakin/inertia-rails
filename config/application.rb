@@ -28,6 +28,10 @@ module InertiaFormsLab
     # Common ones are `templates`, `generators`, or `middleware`, for example.
     config.autoload_lib(ignore: %w[assets tasks])
 
+    # Cookie name. Without this it comes from the module name (_inertia_forms_lab_session). The module is not
+    # renamed to InertiaRails because the inertia_rails gem already defines that constant.
+    config.session_store :cookie_store, key: "_inertia_rails_session"
+
     # Configuration for the application, engines, and railties goes here.
     #
     # These settings can be overridden in specific environments using the files

@@ -53,9 +53,10 @@ ENV RAILS_ENV=production \
     RAILS_LOG_TO_STDOUT=1 \
     RAILS_SERVE_STATIC_FILES=1
 
-# libvips for image uploads (Active Storage variants), sqlite3 runtime library
+# libvips for image uploads (Active Storage variants), sqlite3 runtime library, curl for the
+# health check (Coolify runs its check as a curl/wget command inside the container)
 RUN apt-get update -qq && \
-    apt-get install --no-install-recommends -y libvips libsqlite3-0 && \
+    apt-get install --no-install-recommends -y curl libvips libsqlite3-0 && \
     rm -rf /var/lib/apt/lists /var/cache/apt/archives
 
 RUN groupadd --system --gid 1000 rails && \
@@ -70,6 +71,9 @@ WORKDIR /rails
 RUN mkdir -p storage log tmp/pids tmp/cache && \
     chown -R rails:rails storage log tmp
 USER 1000:1000
+
+HEALTHCHECK --interval=30s --timeout=5s --start-period=30s --retries=3 \
+  CMD curl -f http://127.0.0.1:3000/up || exit 1
 
 ENTRYPOINT ["/rails/bin/docker-entrypoint"]
 EXPOSE 3000
