@@ -1,3 +1,4 @@
+@import '@ui-sdk/core/layer.css';
 @import 'tailwindcss';
 
 @plugin '@tailwindcss/typography';
@@ -5,7 +6,7 @@
 
 @custom-variant dark (&:is(.dark *));
 
-/* shadcn/ui theme (neutral). Shared by the Hotwire ERB pages and the Inertia React pages. */
+/* Neutral color tokens. Shared by the Hotwire ERB pages and the Inertia React pages. UI SDK parts are unstyled, so every look is a Tailwind class that reads these. */
 :root {
   --radius: 0.5rem;
   --background: oklch(1 0 0);
@@ -62,6 +63,7 @@
 }
 
 @layer base {
+  /* Tailwind 4 borders default to currentColor. Give them the neutral token. */
   * {
     @apply border-border outline-ring/50;
   }
@@ -70,7 +72,7 @@
   }
 }
 
-/* Shared button and field styles for the Hotwire ERB pages (they mirror the shadcn Button and Input). */
+/* Shared button and field styles for the Hotwire ERB pages. They use the same classes as the UI SDK Button in components/controls.tsx. */
 @layer components {
   .btn-primary {
     @apply inline-flex h-9 cursor-pointer items-center justify-center gap-2 rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground shadow-xs transition-colors hover:bg-primary/90 disabled:pointer-events-none disabled:opacity-50;
@@ -86,5 +88,41 @@
   }
   .badge-vip {
     @apply ml-1 rounded bg-warning px-1.5 py-0.5 align-middle text-xs font-semibold text-warning-foreground;
+  }
+}
+
+/* Spreadsheet page (UI SDK createCellRange / createGridFocus): selection tint and outline.
+   data-range-edge lists the sides of the range a cell sits on, e.g. "top left". */
+@layer components {
+  .sheet-grid {
+    --sheet-accent: oklch(0.55 0.2 260);
+  }
+  .sheet-head,
+  .sheet-corner {
+    @apply border-r border-b bg-muted px-2 py-1 text-center text-xs font-semibold text-muted-foreground;
+  }
+  .sheet-head:hover {
+    @apply bg-accent;
+  }
+  .sheet-cell {
+    --edge-top: 0 0 #0000;
+    --edge-right: 0 0 #0000;
+    --edge-bottom: 0 0 #0000;
+    --edge-left: 0 0 #0000;
+    @apply border-r border-b bg-background outline-none;
+    box-shadow: var(--edge-top), var(--edge-right), var(--edge-bottom), var(--edge-left);
+  }
+  .sheet-cell[data-selected] {
+    background-color: oklch(0.93 0.04 260);
+  }
+  .sheet-cell[data-range-edge~='top'] { --edge-top: inset 0 2px 0 0 var(--sheet-accent); }
+  .sheet-cell[data-range-edge~='right'] { --edge-right: inset -2px 0 0 0 var(--sheet-accent); }
+  .sheet-cell[data-range-edge~='bottom'] { --edge-bottom: inset 0 -2px 0 0 var(--sheet-accent); }
+  .sheet-cell[data-range-edge~='left'] { --edge-left: inset 2px 0 0 0 var(--sheet-accent); }
+  /* The active cell gets a full outline. It also marks a single selected cell, which has no data-range-edge. */
+  .sheet-cell:focus-visible,
+  .sheet-cell:focus {
+    outline: 2px solid var(--sheet-accent);
+    outline-offset: -2px;
   }
 }

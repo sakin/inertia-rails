@@ -1,7 +1,6 @@
 import type { ReactNode } from 'react'
 import { Link, usePage } from '@inertiajs/react'
-import { Badge } from '@/components/ui/badge'
-import { Alert, AlertDescription } from '@/components/ui/alert'
+import { Alert, Badge } from '@/components/controls'
 import type { FlashData, SharedProps } from '@/types'
 
 // Shared chrome for every Inertia page. Hotwire destinations use plain <a> tags, because
@@ -18,6 +17,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           <a href="/" className="font-semibold">Inertia Forms Lab</a>
           <Badge variant="secondary" data-world="inertia">Inertia page (React)</Badge>
           <Link href="/inertia/contacts" className="underline-offset-4 hover:underline">Contacts (Inertia)</Link>
+          <Link href="/inertia/spreadsheet" className="underline-offset-4 hover:underline" data-testid="nav-spreadsheet">Spreadsheet (Inertia)</Link>
           <a href="/hotwire/contacts" className="underline-offset-4 hover:underline">Contacts (Hotwire)</a>
           <a href="/mixed" className="underline-offset-4 hover:underline">Mixed pages</a>
           <a href="/sign-in" className="underline-offset-4 hover:underline">Sign-in</a>
@@ -29,14 +29,10 @@ export function AppShell({ children }: { children: ReactNode }) {
       <main className="mx-auto max-w-5xl space-y-6 px-4 py-6">
         <div id="flash" className="space-y-2">
           {flash.notice && (
-            <Alert data-testid="flash-notice" className="border-green-300 bg-green-50 text-green-900">
-              <AlertDescription className="text-green-900">{flash.notice}</AlertDescription>
-            </Alert>
+            <Alert tone="success" data-testid="flash-notice">{flash.notice}</Alert>
           )}
           {flash.alert && (
-            <Alert variant="destructive" data-testid="flash-alert">
-              <AlertDescription>{flash.alert}</AlertDescription>
-            </Alert>
+            <Alert tone="destructive" data-testid="flash-alert">{flash.alert}</Alert>
           )}
         </div>
         {children}

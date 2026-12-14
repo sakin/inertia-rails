@@ -17,6 +17,8 @@ Rails.application.routes.draw do
     end
     get "session", to: "inertia_sessions#show", as: :session
     get "flash", to: "inertia_flash#show", as: :flash
+    get "spreadsheet", to: "inertia_spreadsheet#show", as: :spreadsheet
+    patch "spreadsheet", to: "inertia_spreadsheet#update"
     get "live-contacts", to: "inertia_live#show", as: :live_contacts
     post "live-contacts", to: "inertia_live#create"
     post "flash", to: "inertia_flash#create"

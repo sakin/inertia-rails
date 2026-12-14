@@ -1,12 +1,6 @@
 import { useForm, useRemember } from '@inertiajs/react'
 import { AppShell, PageHeader } from '@/components/app-shell'
-import { FieldError } from '@/components/field-error'
-import { Badge } from '@/components/ui/badge'
-import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
-import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
-import { Textarea } from '@/components/ui/textarea'
+import { Badge, Button, Card, CardContent, CardDescription, CardHeader, CardTitle, SelectField, TextAreaField, TextField } from '@/components/controls'
 
 // useForm + Precognition: each field is validated on blur through a validate-only request.
 // The server runs the same validations and returns 204 (ok) or 422 (errors). Nothing is saved.
@@ -49,67 +43,57 @@ export default function ContactLive() {
         <CardContent>
           <form onSubmit={submit} className="space-y-5" data-testid="live-form">
             <div className="grid gap-4 sm:grid-cols-2">
-              <div className="space-y-1.5">
-                <Label htmlFor="live-name">Name {form.validating && form.touched('name') ? '(checking…)' : ''}</Label>
-                <Input
-                  id="live-name"
-                  value={form.data.name}
-                  onChange={(e) => form.setData('name', e.target.value)}
-                  onBlur={() => form.validate('name')}
-                  aria-invalid={form.invalid('name')}
-                  data-testid="live-name"
-                />
-                <FieldError message={form.errors.name} testId="live-name-error" />
-              </div>
-
-              <div className="space-y-1.5">
-                <Label htmlFor="live-email">Email</Label>
-                <Input
-                  id="live-email"
-                  type="email"
-                  value={form.data.email}
-                  onChange={(e) => form.setData('email', e.target.value)}
-                  onBlur={() => form.validate('email')}
-                  aria-invalid={form.invalid('email')}
-                  data-testid="live-email"
-                />
-                <FieldError message={form.errors.email} testId="live-email-error" />
-              </div>
-
-              <div className="space-y-1.5">
-                <Label htmlFor="live-phone">Phone</Label>
-                <Input id="live-phone" value={form.data.phone} onChange={(e) => form.setData('phone', e.target.value)} />
-              </div>
-
-              <div className="space-y-1.5">
-                <Label htmlFor="live-kind">Kind</Label>
-                <select
-                  id="live-kind"
-                  value={form.data.kind}
-                  onChange={(e) => form.setData('kind', e.target.value)}
-                  onBlur={() => form.validate('kind')}
-                  className="border-input h-9 w-full rounded-md border bg-transparent px-3 text-sm"
-                >
-                  <option value="person">person</option>
-                  <option value="company">company</option>
-                </select>
-                <FieldError message={form.errors.kind} />
-              </div>
+              <TextField
+                label={`Name ${form.validating && form.touched('name') ? '(checking…)' : ''}`}
+                id="live-name"
+                value={form.data.name}
+                onValueChange={(v) => form.setData('name', v)}
+                onBlur={() => form.validate('name')}
+                error={form.errors.name}
+                errorTestId="live-name-error"
+                data-testid="live-name"
+              />
+              <TextField
+                label="Email"
+                id="live-email"
+                type="email"
+                value={form.data.email}
+                onValueChange={(v) => form.setData('email', v)}
+                onBlur={() => form.validate('email')}
+                error={form.errors.email}
+                errorTestId="live-email-error"
+                data-testid="live-email"
+              />
+              <TextField label="Phone" id="live-phone" value={form.data.phone} onValueChange={(v) => form.setData('phone', v)} />
+              <SelectField
+                label="Kind"
+                id="live-kind"
+                items={['person', 'company']}
+                value={form.data.kind}
+                onValueChange={(v) => {
+                  form.setData('kind', v)
+                  form.validate('kind')
+                }}
+                error={form.errors.kind}
+              />
             </div>
 
-            <div className="space-y-1.5">
-              <Label htmlFor="live-notes">Notes</Label>
-              <Textarea id="live-notes" value={form.data.notes} onChange={(e) => form.setData('notes', e.target.value)} rows={3} />
-            </div>
+            <TextAreaField label="Notes" id="live-notes" value={form.data.notes} onValueChange={(v) => form.setData('notes', v)} rows={3} />
 
-            <div className="space-y-1.5 rounded-lg border p-4">
-              <Label htmlFor="draft">Draft note (useRemember: restored on Back and Forward)</Label>
-              <Textarea id="draft" value={draftNote} onChange={(e) => setDraftNote(e.target.value)} rows={2} data-testid="draft-note" />
+            <div className="rounded-lg border p-4">
+              <TextAreaField
+                label="Draft note (useRemember: restored on Back and Forward)"
+                id="draft"
+                value={draftNote}
+                onValueChange={(v) => setDraftNote(v)}
+                rows={2}
+                data-testid="draft-note"
+              />
             </div>
 
             <div className="flex items-center gap-3">
               <Button type="submit" disabled={form.processing} data-testid="live-submit">Create contact</Button>
-              <Button type="button" variant="ghost" onClick={() => form.reset()} data-testid="live-reset">Reset</Button>
+              <Button variant="ghost" onClick={() => form.reset()} data-testid="live-reset">Reset</Button>
             </div>
           </form>
         </CardContent>

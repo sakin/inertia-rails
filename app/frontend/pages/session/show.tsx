@@ -1,7 +1,6 @@
 import { router, usePage } from '@inertiajs/react'
 import { AppShell, PageHeader } from '@/components/app-shell'
-import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { Button, Card, CardContent, CardHeader, CardTitle } from '@/components/controls'
 import type { SharedProps } from '@/types'
 
 export default function SessionShow({ users }: { users: { id: number; name: string; email: string }[] }) {
@@ -21,9 +20,7 @@ export default function SessionShow({ users }: { users: { id: number; name: stri
         <CardContent className="space-y-3">
           <p className="text-sm text-muted-foreground">Seeded users: {users.map((u) => u.name).join(', ')}</p>
           <div className="flex flex-wrap gap-3">
-            <Button asChild variant="outline">
-              <a href="/sign-in">Go to Hotwire sign-in</a>
-            </Button>
+            <Button variant="outline" render={<a href="/sign-in" />}>Go to Hotwire sign-in</Button>
             <Button
               variant="destructive"
               data-testid="inertia-sign-out"

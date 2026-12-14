@@ -1,7 +1,7 @@
 /*
  * FIX for /mixed/css-broken: the SAME legacy rules, wrapped in @layer legacy.
  * The layout loads this file BEFORE application.css, so the `legacy` layer is declared
- * first and gets the lowest priority. Tailwind utilities and shadcn styles win again.
+ * first and gets the lowest priority. Tailwind utilities win again.
  */
 @layer legacy {
   button, a.legacy-target {

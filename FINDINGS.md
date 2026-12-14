@@ -1,6 +1,6 @@
 # Findings: Inertia Rails forms, and Hotwire + Inertia together
 
-Versions tested: inertia_rails 3.24.0, @inertiajs/react 3.11.0 (core 3.11.0, @inertiajs/vite 3.11.0), @rails/actioncable 8.1.401, Rails 8.1.4.1, Ruby 4.0.10, React 19.3, Vite 8.4, Tailwind 4.3.5, @hotwired/turbo-rails 8.0.23, Stimulus 3.2.2, Chromium 158 (headless).
+Versions tested: inertia_rails 3.24.0, @inertiajs/react 3.11.0 (core 3.11.0, @inertiajs/vite 3.11.0), @rails/actioncable 8.1.401, Rails 8.1.4.1, Ruby 4.0.10, React 19.3, Vite 8.4, Tailwind 4.3.5, @ui-sdk/core and @ui-sdk/react 0.1.0-beta.25, @hotwired/turbo-rails 8.0.23, Stimulus 3.2.2, Chromium 158 (headless).
 
 How to read this: **Observed** means we ran it in headless Chromium, in a system/integration test, or in the server log. **Read** means it comes from the docs or source only, and we did not run it.
 
@@ -31,7 +31,7 @@ How to read this: **Observed** means we ran it in headless Chromium, in a system
   - `config/environments/test.rb` turns CSRF off, so the system tests turn it back on for these cases.
 - **Observed: XSRF-TOKEN cookie.** inertia_rails sets `XSRF-TOKEN` on HTML responses, not only on Inertia responses. In Chromium, the cookie was present after loading `/mixed/csrf` and `/sign-in` (Hotwire) and `/inertia/contacts` (Inertia). With curl and `Accept: text/html`, the response has `Set-Cookie: XSRF-TOKEN=…`. With curl's default `Accept: */*` it does not. (Read: the `after_action` in `inertia_rails/controller.rb` checks `request.format.html?`.)
 - **Observed, broken (demo on /mixed/frames):** A Turbo Frame that loads an Inertia page shows "Content missing", because the Inertia page has no matching frame. The broken link uses `?turbo_demo=broken`. With the meta tag in place, the frame would do a full page visit instead. The fix is a Hotwire fragment that renders the frame with the same id.
-- **Observed, broken (demo on /mixed/css-broken):** Unlayered global CSS (`button { background: … }`) beats every Tailwind utility and the shadcn button classes, because utilities sit in a cascade layer. The fix is to wrap those rules in `@layer legacy` and load that stylesheet before `application.css`. Then the lowest layer loses to Tailwind. (Read, not tested: `!important` reverses layer priority, so it must not be used in that file.)
+- **Observed, broken (demo on /mixed/css-broken):** Unlayered global CSS (`button { background: … }`) beats every Tailwind utility, including the classes on a UI SDK `Button`, because utilities sit in a cascade layer. The fix is to wrap those rules in `@layer legacy` and load that stylesheet before `application.css`. Then the lowest layer loses to Tailwind. (Read, not tested: `!important` reverses layer priority, so it must not be used in that file.)
 - **Observed, works:** An Inertia page rendered inside the Hotwire layout (both entrypoints loaded) worked for navigation and mounted. Each module ran once. This is not a failure in our runs, but it means both apps are alive on one page.
 - **Observed:** Scripts running twice. The Hotwire layout's inline script runs again on each Turbo visit. That is expected for Turbo. Neither Inertia's module nor the Hotwire module ran twice in our runs.
 - **Observed:** Session. Signing in through the Hotwire form calls `reset_session`, which rotates the CSRF token. The Inertia page reads the same session through shared props. Signing out from React needs the `inertia_location` fix above.
@@ -44,7 +44,58 @@ How to read this: **Observed** means we ran it in headless Chromium, in a system
 - **How it is wired.** `Contact` has `after_commit :broadcast_live_updates`. It calls `InertiaRails.broadcast("contacts")` (synchronous, no job), and `broadcast_replace_to "live_contacts"` for the Hotwire list. The Inertia page uses `InertiaRails.live("contacts") { … }`. The client sets `live: actionCable({ consumer: () => createConsumer() })` in `inertia.tsx`. `InertiaChannel` comes from the install generator, and `ApplicationCable::Connection` was added because the install did not create it.
 - **Why not Turbo Streams into React.** The live channel carries a signal, not HTML, and Inertia owns its own state. The Hotwire list uses a Turbo Stream because it is plain ERB. We did not pipe a Turbo Stream into React DOM.
 - **Test environment.** `config/cable.yml` uses the `async` adapter in test. The `test` adapter records broadcasts but never delivers them to a browser.
+- **A live prop is a signal, not a replay.** A change made before the iframe has rendered and subscribed is missed, and the list stays stale until the next change. After the UI SDK switch, the edit and delete tests started to fail in this way, so they now wait for the iframe's list and half a second for the cable subscription first (`wait_for_inertia_list`). We did not find out why it became visible now. A larger bundle in the iframe (it imports `controls.tsx`) is the likely cause, but we did not measure it.
 - **Limits.** The Inertia list is an iframe, so "side by side" is two documents. The production cable adapter (Redis) is configured but was not tested here.
+
+## UI SDK with Inertia forms (replaces shadcn/ui)
+
+shadcn/ui and Radix are gone. The React pages use UI SDK (`@ui-sdk/react` and `@ui-sdk/core`, 0.1.0-beta.25, pinned exactly because it is a beta) for behavior, and Tailwind for every look. Which parts are UI SDK and which are plain HTML is listed in the README.
+
+**Observed (ran in headless Chromium, system tests, or a scripted browser):**
+
+- **A UI SDK form works under Inertia's `<Form>` with no glue.** `Input`, `Textarea`, `Checkbox` and `Select` render real form controls (the `Select` also submits a value under its `name`), so `<Form>` reads them from `FormData`. Create with a company kind, nested address rows and the VIP checkbox all arrived at Rails with the right names. Upload progress still reached the bar (`Progress` takes the percentage), and the throttled-upload test passes unchanged.
+- **`useForm` needs the controlled props.** Inputs take `value` and `onValueChange(value, details)`, not `onChange(event)`. The first argument is the string, so `onValueChange={(v) => form.setData('name', v)}` is all it takes. A file input still uses the native `onChange`, because there is no value string to report.
+- **Errors are ours to draw.** `Field invalid` sets `data-invalid` and `aria-invalid` on the label and the control, and we show the Inertia error text in our own `<p role="alert">`. The SDK's `FieldError` is built for native validation, so we did not use it for server errors. Label text association works: `fill_in "Street"` finds the input by its `FieldLabel`.
+- **Composition with Inertia's `Link` works.** `<Button render={<Link href="…" />}>` navigated without a page load (a marker on `window` survived), and `render={<a />}` does a plain browser visit. `AlertDialogClose render={<Button />}` and `AlertDialogTrigger render={<Button />}` also worked.
+- **Styling is by attribute.** `data-open:`, `data-highlighted:`, `data-selected:`, `data-checked:`, `data-invalid:` and `data-pending:` work as Tailwind variants. We wrote no CSS for the pages beyond Tailwind classes. `@ui-sdk/core/layer.css` is imported before Tailwind, as the docs say. We did not import `web.css`.
+- **The `Select` is a popup list, not a `<select>`.** A test has to click the trigger and then an option (`[role=option]`), which the old shadcn helper already did. With the keyboard, Enter on the trigger opens it and Down + Enter chooses. It uses the browser top layer, so it needs no portal.
+- **`AlertDialog` replaced `window.confirm` on the edit page's Delete.** The `action` prop on `AlertDialogClose` runs our `router.delete`. Cancel keeps the contact. The contacts index still uses `window.confirm` on purpose, so the existing `accept_confirm` test stays valid. (Only one of the two was moved.)
+- **A console check found no warnings or errors** while clicking through the contact pages, the flash and session pages, and the spreadsheet.
+- **A screenshot artifact, not a bug:** with the alert dialog open, the page is scroll-locked. A Ferrum screenshot taken after scrolling shows a white band at the top. A tall window avoids it.
+
+**Missing, or what we had to build ourselves:**
+
+- No equivalents for Card, Badge, Alert (flash message), Table or the page header. Those are plain HTML with Tailwind classes, in `components/controls.tsx`.
+- No form-level helper. There is no `useForm`-style layer, which is fine here, because Inertia owns the form state.
+- The Hotwire ERB pages cannot use UI SDK (it renders React), so their buttons are `.btn-primary` classes with the same Tailwind rules.
+
+**Surprises:**
+
+- **The core behaviors are not hooks.** `createGridFocus`, `createCellRange` and `createInlineEdit` are functions called inside the `api` of a `definePrimitive(...)`, and `createParts` turns the slots into React parts. There is no `useGridFocus`. The result is a clean shape (see below), but it is more to learn than the component pages suggest.
+- **A part needs an `id` prop, or every cell is the same cell.** Our first run had cells without an `id`. Clicking B1 selected F12, because every cell's handlers received the props of the last cell rendered. The docs show `props: { id: "string", row, col }` for the cell and say to give each cell a stable id, but nothing warns when it is missing. Adding `id={"0:1"}` fixed it. That bug cost the most time.
+- **Typed slot roles are strict (read in the type declarations, not provoked).** A `gridcell` must declare `focus` and `keys`, or TypeScript is meant to refuse the slot. We copied the key list from the docs, so we never saw the error.
+- The three behaviors we used are marked `@experimental` in their type declarations. The package is a beta.
+
+**Read, not run:** server rendering, screen-reader announcements (`createCellRange` announces "2 rows by 3 columns selected"), touch, right-to-left and IME handling. We ran none of them. We also did not measure bundle size.
+
+## Spreadsheet (UI SDK grid behaviors, saved through Inertia)
+
+`/inertia/spreadsheet` is a 12 x 6 budget sheet (Category, Q1 to Q4, Notes). Q1 to Q4 are number columns.
+
+**Observed (15 system tests, plus a scripted keyboard run):**
+
+- **Movement and selection** come from `createGridFocus` and `createCellRange`. The grid is one tab stop (7 Tab presses from the page top reached it, the next Tab left it, and Shift+Tab came back to the active cell). Arrow keys, Home, Shift+arrows, a drag with the mouse, and a click on a column letter or row number all select ranges. Focus stays on the active cell while a range grows.
+- **Copy:** a `copy` event on the grid puts `range.text(...)` on the clipboard as tab-separated text (`Rent<TAB>1200<LF>Salaries<TAB>8400` for A1:B2). The test dispatches a `copy` event with a `DataTransfer` and reads it back. We did not press a real Ctrl+C.
+- **Editing** is `createInlineEdit`. Enter or F2 edits with the old text, a typed character starts over with that character, Escape restores the old value and keeps focus on the cell, and a double-click edits. We added Enter-moves-down and Tab-moves-right in the editor's keydown (about ten lines), which is the pattern the `createInlineEdit` docs describe. Focus returns to the cell after every edit.
+- **Validation:** a number column refuses text twice. The client checks first, so the editor stays open and the error shows in the cell ("Q1 must be a number."). The server checks again (`Sheet#write_cell`), and a refused PATCH comes back as `errors["cell.<row>.<col>"]`, which puts the old value back. Leaving the field with bad text (a click on another cell) discards it instead of saving it.
+- **Saving through Inertia:** each committed edit is `router.patch('/inertia/spreadsheet', { row, col, value }, { async: true, only: ['saved_at'], preserveState: true })`. The sheet lives in a `sheets.cells` JSON column. Edits survive a reload (tested). `only: ['saved_at']` kept the redirect's response small (an integration test checks the partial reload returns no `cells`).
+- **Sum and average** of the selected numbers update with the range and after an edit. Text cells are skipped.
+
+**Decisions:** the page keeps its own copy of the grid and does not re-read the `cells` prop after a save, so a slow response cannot overwrite a newer edit. One cell is one request (no batching). There is one shared sheet, with no login or per-user sheets.
+
+**Not built (would add next, in this order):** paste (`textToCells` is there already, and each pasted cell would need its own PATCH or a batch endpoint), Delete or Backspace to clear a range, undo and redo (`createChange` has undo), formulas, add and remove rows, column resize, live updates of the sheet between two tabs through `InertiaRails.live` (the infrastructure is already in this app), and virtual rows with `createVirtualizer` for big sheets.
+
+**Not verified:** two browser tabs editing the same cell (last write wins, no conflict check), a real Ctrl+C into another app, touch and screen readers, and the sheet on a narrow screen (it scrolls sideways inside its card).
 
 ## Summary
 
@@ -52,6 +103,7 @@ How to read this: **Observed** means we ran it in headless Chromium, in a system
 - The boundary that breaks is **navigation into the other world**. The Inertia layout's `turbo-visit-control` meta tag makes Turbo reload any Turbo visit to an Inertia page, so links and form redirects work. The one-shot flash is still lost on a default Turbo form redirect, and the `data-turbo=false` form keeps it.
 - Inertia must not be asked to load a Hotwire page with a redirect or a `<Link>`; use `inertia_location` or a plain `<a>`.
 - Turbo's back-button cache is the sharpest edge. Inertia writes its own `history.state` on the entry, which hides Turbo's restoration key. Back then restores the wrong snapshot under the Inertia URL. The meta tag keeps Turbo from rendering the Inertia page, and that prevents the bad entry.
+- UI SDK works with Inertia forms because its parts are real form controls. Its grid behaviors made a usable spreadsheet in one primitive file (about 150 lines) plus one page, once every cell had an `id`.
 - Live updates work across the two worlds without Turbo Streams in React: each side listens on its own channel, and one model callback feeds both.
 
 ## Not done or not verified

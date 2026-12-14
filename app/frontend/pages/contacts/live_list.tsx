@@ -1,5 +1,5 @@
 import { router } from '@inertiajs/react'
-import { Button } from '@/components/ui/button'
+import { Button } from '@/components/controls'
 import type { Contact } from '@/types'
 
 // The live experiment, Inertia side. `contacts` is a live prop: when the server broadcasts on the

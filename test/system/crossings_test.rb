@@ -104,7 +104,7 @@ class CrossingsTest < ApplicationSystemTestCase
     assert_selector "#fixed_frame [data-testid=hw-frame-preview]"
   end
 
-  test "BROKEN DEMO: unlayered legacy CSS overrides the shadcn-style button" do
+  test "BROKEN DEMO: unlayered legacy CSS overrides the Tailwind-styled button" do
     visit "/mixed/css-broken"
     assert_equal "rgb(255, 79, 163)", button_background
   end

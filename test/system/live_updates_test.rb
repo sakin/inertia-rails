@@ -32,6 +32,7 @@ class LiveUpdatesTest < ApplicationSystemTestCase
     contact = create_contact(name: "Grace Hopper")
     visit "/mixed/live-updates"
     assert_selector "[data-testid=hw-live-row]", text: "Grace Hopper"
+    wait_for_inertia_list
 
     contact.update!(name: "Rear Admiral Grace Hopper")
     assert_selector "[data-testid=hw-live-row]", text: "Rear Admiral Grace Hopper"
@@ -44,11 +45,22 @@ class LiveUpdatesTest < ApplicationSystemTestCase
     contact = create_contact(name: "Delete Me Live")
     visit "/mixed/live-updates"
     assert_selector "[data-testid=hw-live-row]", text: "Delete Me Live"
+    wait_for_inertia_list
 
     contact.destroy!
     assert_no_selector "[data-testid=hw-live-row]", text: "Delete Me Live"
     within_frame(find("[data-testid=inertia-live-frame]")) do
       assert_no_selector "[data-testid=inertia-live-row]", text: "Delete Me Live"
     end
+  end
+
+  private
+
+  # The Inertia list lives in an iframe that loads its own bundle. A change made before that page has
+  # rendered and subscribed is missed, because a live prop is a signal, not a replay. So wait for it first,
+  # then give the Action Cable subscription a moment (there is no DOM signal for "subscribed").
+  def wait_for_inertia_list
+    within_frame(find("[data-testid=inertia-live-frame]")) { assert_selector "[data-testid=inertia-live-list]" }
+    sleep 0.5
   end
 end

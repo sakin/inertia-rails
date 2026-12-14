@@ -1,8 +1,6 @@
 import { Form, Link } from '@inertiajs/react'
 import { AppShell, PageHeader } from '@/components/app-shell'
-import { Badge } from '@/components/ui/badge'
-import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { Badge, Button, Card, CardContent, CardHeader, CardTitle } from '@/components/controls'
 
 export default function FlashShow() {
   return (
@@ -55,12 +53,8 @@ export default function FlashShow() {
           </div>
         </CardHeader>
         <CardContent className="flex flex-wrap gap-3">
-          <Button asChild variant="outline">
-            <Link href="/hotwire/contacts" data-testid="inertia-link-to-hotwire-broken">Link to Hotwire list (broken)</Link>
-          </Button>
-          <Button asChild variant="outline">
-            <a href="/hotwire/contacts" data-testid="inertia-link-to-hotwire-fixed">Plain &lt;a&gt; to Hotwire list (fix)</a>
-          </Button>
+          <Button variant="outline" render={<Link href="/hotwire/contacts" data-testid="inertia-link-to-hotwire-broken" />}>Link to Hotwire list (broken)</Button>
+          <Button variant="outline" render={<a href="/hotwire/contacts" data-testid="inertia-link-to-hotwire-fixed" />}>Plain &lt;a&gt; to Hotwire list (fix)</Button>
         </CardContent>
       </Card>
     </AppShell>

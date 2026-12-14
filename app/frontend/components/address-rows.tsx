@@ -1,13 +1,13 @@
-import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
-import { FieldError, type ErrorValue } from '@/components/field-error'
+import { Button, SelectField, TextField } from '@/components/controls'
+import type { ErrorValue } from '@/components/field-error'
 import type { ContactAddress } from '@/types'
 
 // Nested array fields for the Inertia forms.
 // Each row posts names like addresses_attributes[0][street], which Rails' accepts_nested_attributes_for reads.
 // Error keys look like addresses_attributes.0.street, matching the names.
 export type AddressRow = ContactAddress & { key: string }
+
+export const ADDRESS_LABELS = ['home', 'work', 'other']
 
 export function newAddressRow(): AddressRow {
   return { key: crypto.randomUUID(), label: 'home', street: '', city: '', postcode: '' }
@@ -44,54 +44,37 @@ export function AddressRows({
         return (
           <div key={row.key} className="grid gap-3 rounded-md bg-muted/40 p-3 sm:grid-cols-2" data-testid="address-row">
             {row.id !== undefined && <input type="hidden" name={name('id')} value={row.id} />}
-            <div className="space-y-1.5">
-              <Label htmlFor={`addr-${row.key}-label`}>Label</Label>
-              <select
-                id={`addr-${row.key}-label`}
-                name={name('label')}
-                value={row.label ?? 'home'}
-                onChange={(e) => update(index, { label: e.target.value })}
-                className="border-input h-9 w-full rounded-md border bg-transparent px-3 text-sm"
-              >
-                <option value="home">Home</option>
-                <option value="work">Work</option>
-                <option value="other">Other</option>
-              </select>
-            </div>
-            <div className="space-y-1.5">
-              <Label htmlFor={`addr-${row.key}-street`}>Street</Label>
-              <Input
-                id={`addr-${row.key}-street`}
-                name={name('street')}
-                value={row.street}
-                onChange={(e) => update(index, { street: e.target.value })}
-                aria-invalid={!!err('street')}
-              />
-              <FieldError message={err('street')} testId={`address-${index}-street-error`} />
-            </div>
-            <div className="space-y-1.5">
-              <Label htmlFor={`addr-${row.key}-city`}>City</Label>
-              <Input
-                id={`addr-${row.key}-city`}
-                name={name('city')}
-                value={row.city}
-                onChange={(e) => update(index, { city: e.target.value })}
-                aria-invalid={!!err('city')}
-              />
-              <FieldError message={err('city')} testId={`address-${index}-city-error`} />
-            </div>
-            <div className="space-y-1.5">
-              <Label htmlFor={`addr-${row.key}-postcode`}>Postcode</Label>
-              <Input
-                id={`addr-${row.key}-postcode`}
-                name={name('postcode')}
-                value={row.postcode ?? ''}
-                onChange={(e) => update(index, { postcode: e.target.value })}
-              />
-            </div>
+            <SelectField
+              label="Label"
+              name={name('label')}
+              items={ADDRESS_LABELS}
+              value={row.label ?? 'home'}
+              onValueChange={(label) => update(index, { label })}
+            />
+            <TextField
+              label="Street"
+              name={name('street')}
+              value={row.street}
+              onValueChange={(street) => update(index, { street })}
+              error={err('street')}
+              errorTestId={`address-${index}-street-error`}
+            />
+            <TextField
+              label="City"
+              name={name('city')}
+              value={row.city}
+              onValueChange={(city) => update(index, { city })}
+              error={err('city')}
+              errorTestId={`address-${index}-city-error`}
+            />
+            <TextField
+              label="Postcode"
+              name={name('postcode')}
+              value={row.postcode ?? ''}
+              onValueChange={(postcode) => update(index, { postcode })}
+            />
             <div className="flex items-center gap-2 sm:col-span-2">
               <Button
-                type="button"
                 variant="outline"
                 size="sm"
                 data-testid={`remove-address-${index}`}

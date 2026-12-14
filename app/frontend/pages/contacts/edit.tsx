@@ -1,15 +1,14 @@
 import { useState } from 'react'
 import { Form, router, useForm } from '@inertiajs/react'
 import { AppShell, PageHeader } from '@/components/app-shell'
-import { AddressRows, newAddressRow, type AddressRow } from '@/components/address-rows'
-import { FieldError } from '@/components/field-error'
-import { Badge } from '@/components/ui/badge'
-import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
-import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
-import { Progress } from '@/components/ui/progress'
-import { Textarea } from '@/components/ui/textarea'
+import { ADDRESS_LABELS, AddressRows, newAddressRow, type AddressRow } from '@/components/address-rows'
+import {
+  AlertDialog, AlertDialogBackdrop, AlertDialogClose, AlertDialogContent, AlertDialogDescription, AlertDialogTitle, AlertDialogTrigger,
+} from '@ui-sdk/react/alert-dialog'
+import {
+  Badge, Button, Card, CardContent, CardDescription, CardHeader, CardTitle,
+  CheckboxField, ProgressBar, SelectField, TextAreaField, TextField,
+} from '@/components/controls'
 import type { Contact } from '@/types'
 
 // Edit form built with useForm. The main form and the "Add address" form are separate forms.
@@ -49,10 +48,8 @@ export default function ContactEdit({ contact, kinds }: { contact: Contact; kind
     form.put(`/inertia/contacts/${contact.id}`, { preserveScroll: true })
   }
 
-  const destroy = () => {
-    if (!window.confirm(`Delete ${contact.name}?`)) return
-    router.delete(`/inertia/contacts/${contact.id}`)
-  }
+  // The delete confirmation is a UI SDK AlertDialog (see the JSX), so the click handler only sends the request.
+  const destroy = () => router.delete(`/inertia/contacts/${contact.id}`)
 
   return (
     <AppShell>
@@ -73,57 +70,34 @@ export default function ContactEdit({ contact, kinds }: { contact: Contact; kind
         <CardContent>
           <form onSubmit={save} className="space-y-5" data-testid="edit-form">
             <div className="grid gap-4 sm:grid-cols-2">
-              <div className="space-y-1.5">
-                <Label htmlFor="edit-name">Name</Label>
-                <Input id="edit-name" value={form.data.name} onChange={(e) => form.setData('name', e.target.value)} aria-invalid={!!form.errors.name} data-testid="edit-name" />
-                <FieldError message={form.errors.name} testId="edit-name-error" />
-              </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="edit-email">Email</Label>
-                <Input id="edit-email" value={form.data.email} onChange={(e) => form.setData('email', e.target.value)} aria-invalid={!!form.errors.email} data-testid="edit-email" />
-                <FieldError message={form.errors.email} testId="edit-email-error" />
-              </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="edit-phone">Phone</Label>
-                <Input id="edit-phone" value={form.data.phone} onChange={(e) => form.setData('phone', e.target.value)} />
-              </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="edit-kind">Kind</Label>
-                <select id="edit-kind" value={form.data.kind} onChange={(e) => form.setData('kind', e.target.value as Contact['kind'])} className="border-input h-9 w-full rounded-md border bg-transparent px-3 text-sm">
-                  {kinds.map((k) => <option key={k} value={k}>{k}</option>)}
-                </select>
-              </div>
+              <TextField label="Name" id="edit-name" value={form.data.name} onValueChange={(v) => form.setData('name', v)} error={form.errors.name} errorTestId="edit-name-error" data-testid="edit-name" />
+              <TextField label="Email" id="edit-email" value={form.data.email} onValueChange={(v) => form.setData('email', v)} error={form.errors.email} errorTestId="edit-email-error" data-testid="edit-email" />
+              <TextField label="Phone" id="edit-phone" value={form.data.phone} onValueChange={(v) => form.setData('phone', v)} />
+              <SelectField label="Kind" id="edit-kind" items={kinds} value={form.data.kind} onValueChange={(v) => form.setData('kind', v as Contact['kind'])} testId="edit-kind" />
               {form.data.kind === 'company' && (
-                <div className="space-y-1.5 sm:col-span-2" data-testid="edit-company-field">
-                  <Label htmlFor="edit-company">Company (dependent field)</Label>
-                  <Input id="edit-company" value={form.data.company} onChange={(e) => form.setData('company', e.target.value)} aria-invalid={!!form.errors.company} />
-                  <FieldError message={form.errors.company} testId="edit-company-error" />
+                <div className="sm:col-span-2" data-testid="edit-company-field">
+                  <TextField label="Company (dependent field)" id="edit-company" value={form.data.company} onValueChange={(v) => form.setData('company', v)} error={form.errors.company} errorTestId="edit-company-error" />
                 </div>
               )}
               <div className="space-y-1.5">
-                <Label htmlFor="edit-avatar">Replace avatar (uploads with progress)</Label>
-                <Input id="edit-avatar" type="file" accept="image/*" onChange={(e) => form.setData('avatar', e.target.files?.[0] ?? null)} data-testid="edit-avatar" />
-                <FieldError message={form.errors.avatar} />
+                <TextField label="Replace avatar (uploads with progress)" id="edit-avatar" type="file" accept="image/*" onChange={(e) => form.setData('avatar', e.target.files?.[0] ?? null)} error={form.errors.avatar} className="h-auto py-1.5" data-testid="edit-avatar" />
                 {form.progress && (
                   <div className="space-y-1" data-testid="edit-progress">
-                    <Progress value={form.progress.percentage} />
+                    <ProgressBar value={form.progress.percentage ?? 0} label="Avatar upload progress" />
                     <p className="text-xs text-muted-foreground">{form.progress.percentage}%</p>
                   </div>
                 )}
               </div>
-              <label className="flex items-center gap-2 text-sm font-medium">
-                <input type="checkbox" checked={form.data.vip} onChange={(e) => form.setData('vip', e.target.checked)} className="size-4" /> VIP contact
-              </label>
-              <div className="space-y-1.5 sm:col-span-2">
-                <Label htmlFor="edit-notes">Notes</Label>
-                <Textarea id="edit-notes" rows={3} value={form.data.notes} onChange={(e) => form.setData('notes', e.target.value)} />
+              <CheckboxField label="VIP contact" checked={form.data.vip} onCheckedChange={(checked) => form.setData('vip', checked === true)} />
+              <div className="sm:col-span-2">
+                <TextAreaField label="Notes" id="edit-notes" rows={3} value={form.data.notes} onValueChange={(v) => form.setData('notes', v)} />
               </div>
             </div>
 
             <div className="space-y-3 rounded-lg border p-4">
               <div className="flex items-center justify-between">
                 <h3 className="text-sm font-medium">Addresses (nested array, useForm)</h3>
-                <Button type="button" variant="outline" size="sm" onClick={() => setRowsAndData([...rows, newAddressRow()])} data-testid="edit-add-address-row">
+                <Button variant="outline" size="sm" onClick={() => setRowsAndData([...rows, newAddressRow()])} data-testid="edit-add-address-row">
                   Add row
                 </Button>
               </div>
@@ -133,10 +107,23 @@ export default function ContactEdit({ contact, kinds }: { contact: Contact; kind
 
             <div className="flex flex-wrap items-center gap-3">
               <Button type="submit" disabled={form.processing} data-testid="edit-save">{form.processing ? 'Saving…' : 'Save changes'}</Button>
-              <Button type="button" variant="outline" onClick={() => { form.reset(); setRows(contact.addresses.map((a) => ({ ...a, key: `saved-${a.id}` }))) }} data-testid="edit-reset">
+              <Button variant="outline" onClick={() => { form.reset(); setRows(contact.addresses.map((a) => ({ ...a, key: `saved-${a.id}` }))) }} data-testid="edit-reset">
                 Reset
               </Button>
-              <Button type="button" variant="destructive" onClick={destroy} data-testid="edit-delete">Delete contact</Button>
+              <AlertDialog>
+                <AlertDialogTrigger render={<Button variant="destructive" data-testid="edit-delete" />}>Delete contact</AlertDialogTrigger>
+                <AlertDialogBackdrop className="fixed inset-0 z-40 bg-black/40" />
+                <AlertDialogContent className="fixed top-1/2 left-1/2 z-50 w-[min(26rem,90vw)] -translate-x-1/2 -translate-y-1/2 space-y-4 rounded-xl border bg-popover p-6 text-popover-foreground shadow-lg" data-testid="delete-dialog">
+                  <AlertDialogTitle className="text-lg font-semibold">Delete {contact.name}?</AlertDialogTitle>
+                  <AlertDialogDescription className="text-sm text-muted-foreground">
+                    The contact and its addresses are removed. This cannot be undone.
+                  </AlertDialogDescription>
+                  <div className="flex justify-end gap-2">
+                    <AlertDialogClose render={<Button variant="outline" data-testid="delete-cancel" />}>Cancel</AlertDialogClose>
+                    <AlertDialogClose value="confirm" action={destroy} render={<Button variant="destructive" data-testid="delete-confirm" />}>Delete</AlertDialogClose>
+                  </div>
+                </AlertDialogContent>
+              </AlertDialog>
             </div>
           </form>
         </CardContent>
@@ -151,28 +138,10 @@ export default function ContactEdit({ contact, kinds }: { contact: Contact; kind
           <Form action={`/inertia/contacts/${contact.id}/add_address`} method="post" errorBag="address" resetOnSuccess options={{ preserveScroll: true }} className="grid gap-4 sm:grid-cols-2" data-testid="address-bag-form">
             {({ errors, processing }) => (
               <>
-                <div className="space-y-1.5">
-                  <Label htmlFor="bag-label">Label</Label>
-                  <select id="bag-label" name="label" defaultValue="home" className="border-input h-9 w-full rounded-md border bg-transparent px-3 text-sm">
-                    <option value="home">Home</option>
-                    <option value="work">Work</option>
-                    <option value="other">Other</option>
-                  </select>
-                </div>
-                <div className="space-y-1.5">
-                  <Label htmlFor="bag-street">Street</Label>
-                  <Input id="bag-street" name="street" data-testid="bag-street" aria-invalid={!!errors.street} />
-                  <FieldError message={errors.street} testId="bag-street-error" />
-                </div>
-                <div className="space-y-1.5">
-                  <Label htmlFor="bag-city">City</Label>
-                  <Input id="bag-city" name="city" data-testid="bag-city" aria-invalid={!!errors.city} />
-                  <FieldError message={errors.city} testId="bag-city-error" />
-                </div>
-                <div className="space-y-1.5">
-                  <Label htmlFor="bag-postcode">Postcode</Label>
-                  <Input id="bag-postcode" name="postcode" />
-                </div>
+                <SelectField label="Label" name="label" items={ADDRESS_LABELS} defaultValue="home" />
+                <TextField label="Street" id="bag-street" name="street" error={errors.street} errorTestId="bag-street-error" data-testid="bag-street" />
+                <TextField label="City" id="bag-city" name="city" error={errors.city} errorTestId="bag-city-error" data-testid="bag-city" />
+                <TextField label="Postcode" id="bag-postcode" name="postcode" />
                 <div className="sm:col-span-2">
                   <Button type="submit" variant="secondary" disabled={processing} data-testid="bag-submit">Add address</Button>
                 </div>

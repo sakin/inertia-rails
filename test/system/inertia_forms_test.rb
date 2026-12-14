@@ -51,6 +51,39 @@ class InertiaFormsTest < ApplicationSystemTestCase
     assert_text "Deleted"
   end
 
+  test "delete from the edit page asks in a UI SDK alert dialog, and Cancel keeps the contact" do
+    contact = create_contact(name: "Keep Me", email: "keep-#{SecureRandom.hex(3)}@example.test")
+    visit "/inertia/contacts/#{contact.id}/edit"
+
+    find("[data-testid=edit-delete]").click
+    assert_selector "[data-testid=delete-dialog]", text: "Delete Keep Me?"
+    find("[data-testid=delete-cancel]").click
+    assert_no_selector "[data-testid=delete-dialog]"
+    assert Contact.exists?(contact.id)
+
+    find("[data-testid=edit-delete]").click
+    find("[data-testid=delete-confirm]").click
+    assert_text "Deleted"
+    assert_not Contact.exists?(contact.id)
+  end
+
+  test "nested address rows built from UI SDK fields post their values" do
+    visit "/inertia/contacts/new"
+    find("[data-testid=add-address]").click
+    within("[data-testid=address-row]") do
+      fill_in "Street", with: "1 Test Street"
+      fill_in "City", with: "Testville"
+    end
+    fill_in "name", with: "Row Tester"
+    fill_in "email", with: "rows-#{SecureRandom.hex(3)}@example.test"
+    find("[data-slot=checkbox]").click # the UI SDK checkbox posts vip=true through the form's FormData
+    click_button "Create contact"
+    assert_text "created."
+    contact = Contact.find_by!(name: "Row Tester")
+    assert_equal [ "1 Test Street" ], contact.addresses.map(&:street)
+    assert contact.vip, "the checked VIP checkbox should be posted"
+  end
+
   test "live validation with Precognition flags a duplicate email on blur and saves nothing" do
     taken = create_contact(email: "taken-#{SecureRandom.hex(3)}@example.test")
     visit "/inertia/contacts/new-live"

@@ -26,3 +26,4 @@ seeds.each do |attrs|
   contact.save!
   addresses.each { |a| contact.addresses.create!(a) }
 end
+Sheet.default

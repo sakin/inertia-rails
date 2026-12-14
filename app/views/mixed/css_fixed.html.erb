@@ -3,7 +3,7 @@
       lead: "legacy-layered.css holds the same rules inside @layer legacy. It loads before application.css, so its layer has the lowest priority and Tailwind wins." %>
 <section class="space-y-4 rounded-lg border bg-card p-5">
   <div class="flex flex-wrap gap-3">
-    <button type="button" class="btn-primary" data-testid="css-sample-button">shadcn-style primary button</button>
+    <button type="button" class="btn-primary" data-testid="css-sample-button">Tailwind primary button (same classes as the UI SDK Button)</button>
     <%= link_to "Sample link", inertia_contacts_path, data: { turbo: false }, class: "btn-outline" %>
   </div>
   <p class="text-sm text-muted-foreground" data-testid="css-state">Stylesheet: legacy-layered.css (@layer legacy)</p>

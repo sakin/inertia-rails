@@ -1,9 +1,9 @@
 <% content_for :title, "CSS collision (broken)" %>
 <%= render "shared/page_header", world: "Hotwire page", title: "CSS collision: unlayered global CSS", demo: true,
-      lead: "This page loads legacy.css with plain, unlayered rules for button and a. Those rules beat Tailwind and shadcn utilities. Compare with the fix: /mixed/css-fixed." %>
+      lead: "This page loads legacy.css with plain, unlayered rules for button and a. Those rules beat Tailwind utilities. Compare with the fix: /mixed/css-fixed." %>
 <section class="space-y-4 rounded-lg border bg-card p-5">
   <div class="flex flex-wrap gap-3">
-    <button type="button" class="btn-primary" data-testid="css-sample-button">shadcn-style primary button</button>
+    <button type="button" class="btn-primary" data-testid="css-sample-button">Tailwind primary button (same classes as the UI SDK Button)</button>
     <%= link_to "Sample link", inertia_contacts_path, data: { turbo: false }, class: "btn-outline" %>
   </div>
   <p class="text-sm text-muted-foreground" data-testid="css-state">Stylesheet: legacy.css (unlayered)</p>

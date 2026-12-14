@@ -2,16 +2,10 @@ import { useState } from 'react'
 import { Form } from '@inertiajs/react'
 import { AppShell, PageHeader } from '@/components/app-shell'
 import { AddressRows, newAddressRow, type AddressRow } from '@/components/address-rows'
-import { FieldError } from '@/components/field-error'
-import { Badge } from '@/components/ui/badge'
-import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
-import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
-import { Progress } from '@/components/ui/progress'
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
-import { Textarea } from '@/components/ui/textarea'
-import { Checkbox } from '@/components/ui/checkbox'
+import {
+  Badge, Button, Card, CardContent, CardDescription, CardHeader, CardTitle,
+  CheckboxField, ProgressBar, SelectField, TextAreaField, TextField,
+} from '@/components/controls'
 
 // Create form built with the <Form> component.
 // - Validation errors come back as props after a redirect (no 422). They show next to each field.
@@ -57,73 +51,38 @@ export default function ContactNew({ kinds }: { kinds: string[] }) {
                 )}
 
                 <div className="grid gap-4 sm:grid-cols-2">
-                  <div className="space-y-1.5">
-                    <Label htmlFor="name">Name</Label>
-                    <Input id="name" name="name" placeholder="Full name" aria-invalid={!!errors.name} data-testid="field-name" />
-                    <FieldError message={errors.name} testId="error-name" />
-                  </div>
-
-                  <div className="space-y-1.5">
-                    <Label htmlFor="email">Email</Label>
-                    <Input id="email" name="email" type="email" aria-invalid={!!errors.email} data-testid="field-email" />
-                    <FieldError message={errors.email} testId="error-email" />
-                  </div>
-
-                  <div className="space-y-1.5">
-                    <Label htmlFor="phone">Phone</Label>
-                    <Input id="phone" name="phone" type="tel" />
-                  </div>
-
-                  <div className="space-y-1.5">
-                    <Label>Kind</Label>
-                    <Select name="kind" value={kind} onValueChange={setKind}>
-                      <SelectTrigger className="w-full" data-testid="field-kind">
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {kinds.map((k) => (
-                          <SelectItem key={k} value={k}>{k}</SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                    <FieldError message={errors.kind} />
-                  </div>
+                  <TextField label="Name" id="name" name="name" placeholder="Full name" error={errors.name} errorTestId="error-name" data-testid="field-name" />
+                  <TextField label="Email" id="email" name="email" type="email" error={errors.email} errorTestId="error-email" data-testid="field-email" />
+                  <TextField label="Phone" id="phone" name="phone" type="tel" />
+                  <SelectField label="Kind" name="kind" items={kinds} value={kind} onValueChange={setKind} error={errors.kind} testId="field-kind" />
 
                   {kind === 'company' && (
-                    <div className="space-y-1.5 sm:col-span-2" data-testid="company-field">
-                      <Label htmlFor="company">Company (dependent field)</Label>
-                      <Input id="company" name="company" aria-invalid={!!errors.company} data-testid="field-company" />
-                      <FieldError message={errors.company} testId="error-company" />
+                    <div className="sm:col-span-2" data-testid="company-field">
+                      <TextField label="Company (dependent field)" id="company" name="company" error={errors.company} errorTestId="error-company" data-testid="field-company" />
                     </div>
                   )}
 
                   <div className="space-y-1.5">
-                    <Label htmlFor="avatar">Avatar (up to 2 MB)</Label>
-                    <Input id="avatar" name="avatar" type="file" accept="image/*" data-testid="field-avatar" />
-                    <FieldError message={errors.avatar} />
+                    <TextField label="Avatar (up to 2 MB)" id="avatar" name="avatar" type="file" accept="image/*" error={errors.avatar} className="h-auto py-1.5" data-testid="field-avatar" />
                     {progress && (
                       <div className="space-y-1" data-testid="upload-progress">
-                        <Progress value={progress.percentage} />
+                        <ProgressBar value={progress.percentage ?? 0} label="Avatar upload progress" />
                         <p className="text-xs text-muted-foreground">Uploading {progress.percentage}%</p>
                       </div>
                     )}
                   </div>
 
-                  <label className="flex items-center gap-2 text-sm font-medium sm:col-span-2">
-                    <Checkbox name="vip" value="true" /> VIP contact
-                  </label>
+                  <CheckboxField label="VIP contact" name="vip" value="true" className="sm:col-span-2" />
 
-                  <div className="space-y-1.5 sm:col-span-2">
-                    <Label htmlFor="notes">Notes</Label>
-                    <Textarea id="notes" name="notes" rows={3} />
-                    <FieldError message={errors.notes} />
+                  <div className="sm:col-span-2">
+                    <TextAreaField label="Notes" id="notes" name="notes" rows={3} error={errors.notes} />
                   </div>
                 </div>
 
                 <div className="space-y-3 rounded-lg border p-4">
                   <div className="flex items-center justify-between">
                     <h3 className="text-sm font-medium">Addresses (nested array)</h3>
-                    <Button type="button" variant="outline" size="sm" onClick={() => setAddresses((rows) => [...rows, newAddressRow()])} data-testid="add-address">
+                    <Button variant="outline" size="sm" onClick={() => setAddresses((rows) => [...rows, newAddressRow()])} data-testid="add-address">
                       Add address
                     </Button>
                   </div>
@@ -134,9 +93,7 @@ export default function ContactNew({ kinds }: { kinds: string[] }) {
                   <Button type="submit" disabled={processing} data-testid="submit-new-contact">
                     {processing ? 'Saving…' : 'Create contact'}
                   </Button>
-                  <Button type="button" variant="ghost" asChild>
-                    <a href="/inertia/contacts">Cancel</a>
-                  </Button>
+                  <Button variant="ghost" render={<a href="/inertia/contacts" />}>Cancel</Button>
                 </div>
               </>
             )}

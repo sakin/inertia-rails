@@ -4,7 +4,7 @@
 
 <% sections = [
   {
-    title: "A. Forms, Inertia side (React + shadcn/ui)",
+    title: "A. Forms, Inertia side (React + UI SDK)",
     items: [
       { path: inertia_contacts_path, name: "Contacts list (Inertia)", demo: nil,
         click: "Click “Delete” on a row and confirm. Use Edit or Show to open a contact.",
@@ -21,6 +21,9 @@
       { path: inertia_session_path, name: "Session page (shared props, React sign-out)", demo: nil,
         click: "Sign in from the Sign-in page, then open this page. Use “Sign out from React”.",
         expect: "current_user is a shared prop from the same session. Sign-out sends you to the Hotwire Sign-in page with a full browser visit (see section C)." },
+      { path: inertia_spreadsheet_path, name: "Spreadsheet (UI SDK grid, range and inline edit)", demo: nil,
+        click: "Click a cell and use the arrow keys. Hold Shift with the arrows, or drag, to select a range. Press Enter or F2 (or just type) to edit, Enter to save and move down, Tab to save and move right, Escape to undo. Type text into a Q column.",
+        expect: "The status line shows the sum and average of the selected numbers. Ctrl+C copies the range as tab-separated text. A number column refuses text and shows the error in the cell. Saved edits survive a reload (one PATCH per cell through Inertia)." },
       { path: inertia_flash_path, name: "Crossing from Inertia to Hotwire (flash, Link, form)", demo: "partial",
         click: "Try the BROKEN form and the BROKEN Link, then the fixed form and the plain link.",
         expect: "The broken cases open a dialog that shows the Hotwire page, and nothing navigates. The fixed cases do a real browser visit and show the flash." }
@@ -63,7 +66,7 @@
         expect: "In our runs it works. Both entrypoints load, and the counters show each module ran once. The Turbo and Inertia pages are still separate apps." },
       { path: mixed_css_broken_path, name: "CSS bundle collision", demo: "partial",
         click: "Compare the sample button and link on the broken page with the fixed page.",
-        expect: "Broken: unlayered global CSS overrides the Tailwind/shadcn button. Fixed: the same rules inside @layer legacy, so the button keeps its styles." },
+        expect: "Broken: unlayered global CSS overrides the Tailwind button. Fixed: the same rules inside @layer legacy, so the button keeps its styles." },
       { path: mixed_csrf_path, name: "CSRF tokens: stale tokens and sign-in then Back", demo: nil,
         click: "Submit the working form. Follow the realistic case: sign in, press Back, submit. Then open the stale-token page and submit its three forms.",
         expect: "Turbo sends the meta token as X-CSRF-Token, so the Turbo form with a stale hidden field is accepted. A plain form with a stale token gets 422 InvalidAuthenticityToken. The fresh-token form is accepted. After sign-in and Back, the Turbo form is accepted." },

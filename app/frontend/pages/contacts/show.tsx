@@ -1,7 +1,6 @@
 import { Link } from '@inertiajs/react'
 import { AppShell, PageHeader } from '@/components/app-shell'
-import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { Button, Card, CardContent, CardHeader, CardTitle } from '@/components/controls'
 import type { Contact } from '@/types'
 
 export default function ContactShow({ contact }: { contact: Contact }) {
@@ -26,12 +25,8 @@ export default function ContactShow({ contact }: { contact: Contact }) {
         </CardContent>
       </Card>
       <div className="flex flex-wrap gap-3">
-        <Button asChild>
-          <Link href={`/inertia/contacts/${contact.id}/edit`}>Edit (useForm)</Link>
-        </Button>
-        <Button variant="outline" asChild>
-          <Link href="/inertia/contacts">Back to list</Link>
-        </Button>
+        <Button render={<Link href={`/inertia/contacts/${contact.id}/edit`} />}>Edit (useForm)</Button>
+        <Button variant="outline" render={<Link href="/inertia/contacts" />}>Back to list</Button>
         <a href={`/hotwire/contacts/${contact.id}`} className="text-sm underline">Same contact, Hotwire version</a>
       </div>
     </AppShell>
