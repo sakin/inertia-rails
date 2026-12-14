@@ -44,10 +44,14 @@ class Sheet < ApplicationRecord
       return "#{COLUMNS[col][:label]} must be a number."
     end
 
-    next_cells = cells.map(&:dup)
-    next_cells[row][col] = text
-    self.cells = next_cells
-    save ? nil : errors.full_messages.first
+    # Read, change and save inside one lock: with_lock reloads the row first, so two saves for different
+    # cells that arrive together cannot both start from the old grid and wipe each other's cell.
+    with_lock do
+      next_cells = cells.map(&:dup)
+      next_cells[row][col] = text
+      self.cells = next_cells
+      save ? nil : errors.full_messages.first
+    end
   end
 
   private

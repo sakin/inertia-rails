@@ -8,5 +8,6 @@ declare global {
     __labCounters?: Record<string, number>
     Turbo?: { renderStreamMessage(html: string): void }
     Stimulus?: Application
+    __liveConnected?: boolean
   }
 }

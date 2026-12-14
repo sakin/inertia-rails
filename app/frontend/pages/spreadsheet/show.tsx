@@ -4,7 +4,7 @@ import { AppShell, PageHeader } from '@/components/app-shell'
 import { Badge, Card, CardContent, cx } from '@/components/controls'
 import { firstError } from '@/components/field-error'
 import { Sheet, SheetCell, SheetEditor, SheetGrid, SheetHeader } from '@/components/sheet/sheet-parts'
-import { cellId, cellName, columnLetter } from '@/components/sheet/sheet-primitive'
+import { cellName, columnLetter } from '@/components/sheet/sheet-primitive'
 
 type Column = { label: string; type: 'text' | 'number' }
 type Status = { kind: 'idle' | 'saving' | 'saved' | 'error'; text: string }
@@ -108,7 +108,7 @@ export default function SpreadsheetShow({
                       <tr>
                         <th className="sheet-corner" aria-hidden="true" />
                         {columns.map((column, c) => (
-                          <SheetHeader key={c} id={`col-${c}`} axis="col" index={c} scope="col" className="sheet-head min-w-28 cursor-pointer" data-testid={`col-${columnLetter(c)}`}>
+                          <SheetHeader key={c} axis="col" index={c} scope="col" className="sheet-head min-w-28 cursor-pointer" data-testid={`col-${columnLetter(c)}`}>
                             {columnLetter(c)}
                             <span className="ml-1 font-normal text-muted-foreground">{column.label}</span>
                           </SheetHeader>
@@ -118,13 +118,12 @@ export default function SpreadsheetShow({
                     <tbody>
                       {cells.map((row, r) => (
                         <tr key={r}>
-                          <SheetHeader key="head" id={`row-${r}`} axis="row" index={r} scope="row" className="sheet-head w-10 cursor-pointer" data-testid={`row-${r + 1}`}>
+                          <SheetHeader axis="row" index={r} scope="row" className="sheet-head w-10 cursor-pointer" data-testid={`row-${r + 1}`}>
                             {r + 1}
                           </SheetHeader>
                           {row.map((value, c) => (
                             <SheetCell
                               key={c}
-                              id={cellId(r, c)}
                               row={r}
                               col={c}
                               data-cell={cellName(r, c)}

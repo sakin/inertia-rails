@@ -31,4 +31,35 @@ class SheetTest < ActiveSupport::TestCase
     assert_match(/does not exist/, Sheet.default.write_cell(99, 0, "x"))
     assert_match(/does not exist/, Sheet.default.write_cell(0, 99, "x"))
   end
+
+  test "two saves that both loaded the old grid do not wipe each other (the lock reloads the row)" do
+    Sheet.default
+    first = Sheet.first
+    second = Sheet.first # loaded before the first save, so its in-memory grid is stale
+    assert_nil first.write_cell(0, 1, "111")
+    assert_nil second.write_cell(1, 1, "222")
+    cells = Sheet.first.cells
+    assert_equal "111", cells[0][1]
+    assert_equal "222", cells[1][1]
+  end
+end
+
+# Real concurrency needs real connections, so no wrapping transaction here.
+class SheetConcurrencyTest < ActiveSupport::TestCase
+  self.use_transactional_tests = false
+
+  teardown { Sheet.delete_all }
+
+  test "saves for different cells fired at once are all kept" do
+    Sheet.delete_all
+    Sheet.default
+    writes = (0..7).map { |row| [ row, 1, (1000 + row).to_s ] }
+    threads = writes.map do |row, col, value|
+      Thread.new do
+        ActiveRecord::Base.connection_pool.with_connection { Sheet.first.write_cell(row, col, value) }
+      end
+    end
+    assert_equal [ nil ] * 8, threads.map(&:value)
+    assert_equal writes.map(&:last), Sheet.first.cells.first(8).map { |r| r[1] }
+  end
 end

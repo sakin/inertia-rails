@@ -110,7 +110,7 @@ The neutral color tokens in `application.css` (`--primary`, `--border` and so on
 
 `/inertia/spreadsheet` (linked from the landing page and the top navigation).
 
-- Click a cell, then use the arrow keys, Home and End. Shift+arrows or a mouse drag select a range. A column letter or row number selects the whole column or row. Ctrl+C copies the range as tab-separated text.
+- Click a cell, then use the arrow keys, Home and End. Shift+arrows or a mouse drag select a range. A column letter or row number selects the whole column or row. Ctrl+C is meant to copy the range as tab-separated text. This was tested only by dispatching a `copy` event in the browser; a real Ctrl+C and a paste into another app were not tried.
 - Enter or F2 edits a cell. Typing a character starts over with it. Escape puts the old value back. Enter saves and moves down, Tab saves and moves right.
 - Q1 to Q4 take only numbers. Bad text shows an error in the cell, and the editor stays open.
 - The bar under the grid shows the selection, how many numbers it holds, and their sum and average.

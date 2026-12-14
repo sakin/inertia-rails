@@ -41,6 +41,36 @@ class LiveUpdatesTest < ApplicationSystemTestCase
     end
   end
 
+  test "a change made before the channel first connects still reaches the Inertia list" do
+    tab = page.driver.browser.page
+    # Hold the Action Cable socket back, as if the page rendered before the subscription existed:
+    # while window.__holdCable is true, the socket to /cable is pointed at a closed port, and Action Cable retries later.
+    tab.command("Page.addScriptToEvaluateOnNewDocument", source: <<~JS)
+      (() => {
+        const Real = window.WebSocket;
+        window.__holdCable = true;
+        function Held(url, protocols) {
+          // Point the socket at a closed port while held. It fails to open, and Action Cable tries again later.
+          if (window.__holdCable && String(url).includes("/cable")) url = "ws://127.0.0.1:1/cable";
+          return new Real(url, protocols);
+        }
+        Held.prototype = Real.prototype;
+        Object.assign(Held, { CONNECTING: 0, OPEN: 1, CLOSING: 2, CLOSED: 3 });
+        window.WebSocket = Held;
+      })();
+    JS
+    visit "/inertia/live-contacts"
+    assert_selector "[data-testid=inertia-live-list]"
+    assert_not page.evaluate_script("window.__liveConnected === true")
+
+    create_contact(name: "Made In The Gap")
+    assert_no_selector "[data-testid=inertia-live-row]", text: "Made In The Gap", wait: 1
+
+    page.execute_script("window.__holdCable = false")
+    assert_selector "[data-testid=inertia-live-row]", text: "Made In The Gap", wait: 15
+    assert page.evaluate_script("window.__liveConnected === true")
+  end
+
   test "a delete updates both lists" do
     contact = create_contact(name: "Delete Me Live")
     visit "/mixed/live-updates"
@@ -57,10 +87,17 @@ class LiveUpdatesTest < ApplicationSystemTestCase
   private
 
   # The Inertia list lives in an iframe that loads its own bundle. A change made before that page has
-  # rendered and subscribed is missed, because a live prop is a signal, not a replay. So wait for it first,
-  # then give the Action Cable subscription a moment (there is no DOM signal for "subscribed").
+  # rendered and subscribed used to be missed (see the gap test). Wait for the marker the page sets
+  # when its live channel first connects.
   def wait_for_inertia_list
-    within_frame(find("[data-testid=inertia-live-frame]")) { assert_selector "[data-testid=inertia-live-list]" }
-    sleep 0.5
+    within_frame(find("[data-testid=inertia-live-frame]")) do
+      assert_selector "[data-testid=inertia-live-list]"
+      assert page.evaluate_script("window.__liveConnected === true") || wait_for_live_marker
+    end
+  end
+
+  def wait_for_live_marker
+    Timeout.timeout(10) { sleep 0.1 until page.evaluate_script("window.__liveConnected === true") }
+    true
   end
 end
