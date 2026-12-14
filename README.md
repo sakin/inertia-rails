@@ -73,6 +73,44 @@ BROWSER_PATH=/usr/bin/chromium bin/rails test test/system   # headless browser t
 
 Demo switch: the BROKEN links on the /mixed pages add `?turbo_demo=broken`. That leaves out the `turbo-visit-control` meta tag in `app/views/layouts/inertia.html.erb` for that one page, so Turbo renders the Inertia page as it did before the fix.
 
+## Deploy on Coolify
+
+The repo has a multi-stage `Dockerfile` (Ruby 4.0.10 and Node 24.22.2, matching `.mise.toml`; Vite production bundle built at image build time). It runs one container with Puma on port 3000, as a non-root user. TLS is terminated by Traefik in front, and the app trusts that (`assume_ssl`, `force_ssl`; `/up` is excluded from the redirect so health checks work).
+
+**Warning: the demo sign-in has no passwords, and the spreadsheet and uploads are open to anyone.** Do not put this on the public internet as is. Turn on Coolify's basic auth for the app (Configuration, Advanced, HTTP Basic Auth), or keep it private. If basic auth is on, the health check below must be off or allowed through, because Coolify's check does not send credentials.
+
+1. New resource, from your Git repository, **Build Pack: Dockerfile** (Dockerfile location `/Dockerfile`).
+2. **Ports Exposes: `3000`**. Set your domain; Coolify and Traefik handle HTTPS.
+3. **Health check:** path `/up`, port `3000`, scheme `http`. (The container has no curl, so use Coolify's HTTP check from the proxy side, not a command inside the container.)
+4. **Environment variables** (runtime, not build time):
+
+   | Variable | Value |
+   | --- | --- |
+   | `RAILS_MASTER_KEY` | the contents of your local `config/master.key` (mark as secret) |
+   | `RAILS_ENV` | `production` (the image already sets it) |
+   | `RAILS_LOG_TO_STDOUT` | `1` (the image already sets it; the app logs to stdout either way) |
+   | `RAILS_MAX_THREADS` | optional, default 3 |
+   | `RAILS_LOG_LEVEL` | optional, default `info` |
+
+   The image contains no master key (`config/master.key` is gitignored and in `.dockerignore`). Alternative: this app does not read anything from encrypted credentials, so you can set `SECRET_KEY_BASE` (any long random string, for example `openssl rand -hex 64`) instead of `RAILS_MASTER_KEY`. Keep it the same across deploys, or sessions are lost. This was tested: the container runs with only `SECRET_KEY_BASE`.
+5. **Persistent storage** (this is required, the SQLite database and uploaded files live there):
+   1. Open the application, **Persistent Storage**, **Add**.
+   2. Type: **Volume** (a Docker named volume). Name: for example `inertia-rails-storage`.
+   3. **Destination Path: `/rails/storage`**. Leave Source empty for a named volume.
+   4. Save, then deploy. The image creates `/rails/storage` owned by the app user (uid 1000), so a new named volume is writable on first use. If you use a bind mount (host directory) instead, run `chown 1000:1000` on that directory first.
+6. **One instance only.** SQLite lives on one volume, and Action Cable uses the `async` adapter inside the Puma process (`config/cable.yml`), so live updates only reach browsers connected to the same container. Do not scale replicas. For more than one instance you would need a shared database and a shared cable adapter (Redis or Solid Cable, see the comment in `config/cable.yml`).
+
+On start, the entrypoint (`bin/docker-entrypoint`) runs `bin/rails db:prepare`: a brand new database gets the schema and the demo seeds, an existing database only gets pending migrations. A redeploy never re-seeds or wipes data.
+
+Try the image locally (pass the key without printing it):
+
+```sh
+podman build -t inertia-rails .     # or docker build
+RAILS_MASTER_KEY="$(cat config/master.key)" podman run --rm -p 3000:3000 \
+  -v inertia-rails-storage:/rails/storage -e RAILS_MASTER_KEY inertia-rails
+curl localhost:3000/up
+```
+
 ## Layout of the code
 
 - `app/controllers/inertia_*` — Inertia (React) pages. `InertiaController` sets the Inertia layout and shared props.

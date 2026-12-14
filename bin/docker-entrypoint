@@ -1,0 +1,10 @@
+#!/bin/bash -e
+
+# Prepare the database before starting the server (not for one-off commands like bin/rails console).
+if [ "$1" == "bin/rails" ] && [ "$2" == "server" ]; then
+  # db:prepare creates a missing database, loads the schema and runs db/seeds.rb, and only then.
+  # On an existing database it just runs pending migrations, so a redeploy never re-seeds or wipes data.
+  bin/rails db:prepare
+fi
+
+exec "$@"

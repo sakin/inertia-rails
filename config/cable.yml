@@ -6,6 +6,11 @@ test:
   adapter: async
 
 production:
-  adapter: redis
-  url: <%= ENV.fetch("REDIS_URL") { "redis://localhost:6379/1" } %>
-  channel_prefix: inertia_forms_lab_production
+  # async runs in the Puma process, so it only works with ONE app instance (one container).
+  # With more than one instance, a broadcast made in one would never reach browsers connected
+  # to another. Then switch to a shared adapter: add the redis gem, use
+  #   adapter: redis
+  #   url: (your Redis URL, for example from ENV REDIS_URL)
+  #   channel_prefix: inertia_rails_production
+  # (or solid_cable). This single-container deploy needs neither.
+  adapter: async
