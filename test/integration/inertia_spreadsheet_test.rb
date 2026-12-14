@@ -12,7 +12,7 @@ class InertiaSpreadsheetTest < ActionDispatch::IntegrationTest
     get "/inertia/spreadsheet", headers: inertia_headers
     props = JSON.parse(response.body)["props"]
     assert_equal "spreadsheet/show", JSON.parse(response.body)["component"]
-    assert_equal %w[Category Q1 Q2 Q3 Q4 Notes], props["columns"].map { |c| c["label"] }
+    assert_equal %w[Category Q1 Q2 Q3 Q4 Notes Status Priority], props["columns"].map { |c| c["label"] }
     assert_equal "Rent", props["cells"][0][0]
   end
 
@@ -28,6 +28,25 @@ class InertiaSpreadsheetTest < ActionDispatch::IntegrationTest
     get "/inertia/spreadsheet", headers: inertia_headers
     assert_equal "Q1 must be a number.", JSON.parse(response.body)["props"]["errors"]["cell.0.1"]
     assert_equal "1200", Sheet.default.cells[0][1]
+  end
+
+  test "the props carry the select columns with their options" do
+    get "/inertia/spreadsheet", headers: inertia_headers
+    columns = JSON.parse(response.body)["props"]["columns"]
+    assert_equal [ "Status", "select", [ "Planned", "In progress", "Done", "Blocked" ] ], columns[6].values_at("label", "type", "options")
+    assert_equal [ "Priority", "select", %w[Low Medium High] ], columns[7].values_at("label", "type", "options")
+  end
+
+  test "a select value that is not in the column's list is refused with an error keyed by cell" do
+    patch "/inertia/spreadsheet", params: { row: 0, col: 6, value: "Finished" }, headers: inertia_headers
+    get "/inertia/spreadsheet", headers: inertia_headers
+    assert_equal "Status must be one of Planned, In progress, Done, Blocked.", JSON.parse(response.body)["props"]["errors"]["cell.0.6"]
+    assert_equal "Done", Sheet.default.cells[0][6]
+  end
+
+  test "a valid select value is saved" do
+    patch "/inertia/spreadsheet", params: { row: 0, col: 7, value: "High" }, headers: inertia_headers
+    assert_equal "High", Sheet.default.cells[0][7]
   end
 
   test "a partial reload returns only the requested props" do

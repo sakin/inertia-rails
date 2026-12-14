@@ -82,7 +82,7 @@ shadcn/ui and Radix are gone. The React pages use UI SDK (`@ui-sdk/react` and `@
 
 ## Spreadsheet (UI SDK grid behaviors, saved through Inertia)
 
-`/inertia/spreadsheet` is a 12 x 6 budget sheet (Category, Q1 to Q4, Notes). Q1 to Q4 are number columns.
+`/inertia/spreadsheet` is a 12 x 8 budget sheet (Category, Q1 to Q4, Notes, Status, Priority). Q1 to Q4 are number columns, and Status and Priority are select columns (see the next section).
 
 **Observed (15 system tests, plus a scripted keyboard run):**
 
@@ -100,6 +100,30 @@ shadcn/ui and Radix are gone. The React pages use UI SDK (`@ui-sdk/react` and `@
 **Not built (would add next, in this order):** paste (`textToCells` is there already, and each pasted cell would need its own PATCH or a batch endpoint), Delete or Backspace to clear a range, undo and redo (`createChange` has undo), formulas, add and remove rows, column resize, live updates of the sheet between two tabs through `InertiaRails.live` (the infrastructure is already in this app), and virtual rows with `createVirtualizer` for big sheets.
 
 **Not verified:** two browser tabs editing the same cell (the last save wins and there is no conflict check or version number), a real Ctrl+C (only a dispatched `copy` event was tested, and nothing was pasted into another app), touch and screen readers, and the sheet on a narrow screen (it scrolls sideways inside its card).
+
+## Select cells (Excel-style data validation lists)
+
+The Status and Priority columns (G and H, with different lists) are `select` columns. The definitions live in one place, `Sheet::COLUMNS` (`type: "select"` plus `options`). The page receives them as props, and `Sheet.column_error` checks every write on the server, so the lists cannot drift apart.
+
+**What it does (decisions marked):**
+
+- The active select cell shows a ▼ arrow at its right edge. Only the active cell mounts a dropdown, so the sheet does not carry a Select per cell.
+- **Decision:** Alt+Down, **Enter and F2** and a click on the arrow open the list. Excel opens it only on Alt+Down or the arrow, and Enter there moves down. Here Enter normally starts an edit, so on a select cell a text editor is the less useful thing to start, and Enter opens the list. Double-click does not open it (it starts the text editor). A typed character starts the text editor, like on any cell.
+- In the list, arrow keys move the highlight (it starts on the current value), Enter or a click picks, Escape closes with no change. Focus goes back to the cell, and the normal grid keys work again.
+- **Typed values:** an exact match in any case sets the option with its own spelling (`iN pRoGrEsS` becomes `In progress`). Anything else shows "Status must be one of Planned, In progress, Done, Blocked." in the cell, keeps the editor open and keeps the old value, as Excel's "Stop" alert does. Escape restores.
+- **Clearing:** Delete and Backspace are not built for any cell, so they do not clear a select cell either. Editing the text down to empty and pressing Enter saves a blank, which both sides allow.
+- Picking saves through Inertia like any cell. The server refuses a value outside the column's list with an error keyed `cell.<row>.<col>`, shown in the cell, and the old value comes back (tested by making the server disagree with the page).
+- A range over select cells selects normally, and copy gives the option text (`Done<TAB>Low<LF>Done<TAB>High`, event-based, as above).
+- The sheet got two columns, so a migration pads stored rows. Existing sheets keep their edits, and the seeded rows get a Status and Priority.
+
+**UI SDK notes for this feature**
+
+- **Observed, worked:** a `Select` can be driven entirely from outside. `createSelectController().open()` opened it from a cell key handler, `SelectContent anchor="[data-cell=G3]"` put the list right under the cell (the test checks the list's top against the cell's bottom, within 4 px), `min-w-(--anchor-width)` made it the cell's width, and `finalFocus="[data-cell=G3]"` returned focus to the cell after Escape, a pick and a click. The highlight starts on the selected item. The `SelectTrigger` doubles as the little arrow.
+- **Observed, worked:** arrow keys inside the open list did not move the grid. The list's keydowns bubble up to the cell in the DOM, but the cell handler only acts when `event.target` is the cell itself, so the two do not fight.
+- **Added, not shown to be needed:** the cell's `pointerdown` and `dblclick` handlers ignore events from `input` and `[data-slot^="select"]`, because the popup is rendered in place (inside the cell), so presses on it bubble to the cell. A test double-clicks an option and nothing odd happens, but we did not run it without the guard, so we do not know it is required.
+- **Slightly surprising:** the closed list stays in the DOM, hidden, so a cell's `textContent` reads like `Blocked▼Blocked`. The visible text (what the tests and the user see) is right, and copy reads the value from page state, not the DOM.
+- **Not tried:** the Combobox (a typed-filter list), which would be a closer match to typing into the cell. We did not need it, because the cell's own text editor does the typing. Not tried either: the Popover or Listbox components, because Select did the whole job. Nothing broke, so there was nothing to work around, and we did not fall back to a native `<select>`.
+- **Unverified:** screen-reader behaviour of the list inside a grid cell (`Select` gives the trigger the combobox role, inside a `gridcell`), touch, and a very short window where the list would flip above the cell.
 
 ## Summary
 

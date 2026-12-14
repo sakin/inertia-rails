@@ -1,5 +1,7 @@
 # A small spreadsheet: a grid of strings in one JSON column (an array of rows, each an array of cells).
-# Column types are fixed. Number columns take only numbers (or blank), and the server enforces it.
+# Column types are fixed here, and the page gets this same list as props, so client and server cannot drift.
+# Number columns take only numbers (or blank). Select columns take one of their options (or blank), like an
+# Excel data validation list. The server enforces both.
 class Sheet < ApplicationRecord
   COLUMNS = [
     { label: "Category", type: "text" },
@@ -7,20 +9,22 @@ class Sheet < ApplicationRecord
     { label: "Q2", type: "number" },
     { label: "Q3", type: "number" },
     { label: "Q4", type: "number" },
-    { label: "Notes", type: "text" }
+    { label: "Notes", type: "text" },
+    { label: "Status", type: "select", options: [ "Planned", "In progress", "Done", "Blocked" ] },
+    { label: "Priority", type: "select", options: %w[Low Medium High] }
   ].freeze
   ROWS = 12
   NUMBER = /\A-?(\d+(\.\d+)?|\.\d+)\z/
 
   SEED = [
-    [ "Rent", "1200", "1200", "1200", "1250", "Raised in Q4" ],
-    [ "Salaries", "8400", "8400", "8900", "8900", "" ],
-    [ "Software", "320", "340", "340", "410", "Includes the new CI plan" ],
-    [ "Marketing", "900", "1500", "700", "2200", "Launch in Q2 and Q4" ],
-    [ "Travel", "450", "0", "1100", "300", "" ],
-    [ "Equipment", "2000", "150", "0", "980", "Laptops in Q1" ],
-    [ "Support", "610", "620", "640", "660", "" ],
-    [ "Legal", "0", "400", "0", "250", "" ]
+    [ "Rent", "1200", "1200", "1200", "1250", "Raised in Q4", "Done", "Low" ],
+    [ "Salaries", "8400", "8400", "8900", "8900", "", "Done", "High" ],
+    [ "Software", "320", "340", "340", "410", "Includes the new CI plan", "In progress", "Medium" ],
+    [ "Marketing", "900", "1500", "700", "2200", "Launch in Q2 and Q4", "Planned", "High" ],
+    [ "Travel", "450", "0", "1100", "300", "", "Blocked", "Low" ],
+    [ "Equipment", "2000", "150", "0", "980", "Laptops in Q1", "Done", "Medium" ],
+    [ "Support", "610", "620", "640", "660", "", "In progress", "Medium" ],
+    [ "Legal", "0", "400", "0", "250", "", "Planned", "Low" ]
   ].freeze
 
   validates :name, presence: true
@@ -35,14 +39,25 @@ class Sheet < ApplicationRecord
     Array.new(ROWS) { Array.new(COLUMNS.size, "") }
   end
 
+  # The error text for a value in a column, or nil when it is fine. Blank is always allowed.
+  # Select values must match an option exactly. The page sends the option's own spelling.
+  def self.column_error(col, text)
+    column = COLUMNS[col]
+    return if text.blank?
+
+    case column[:type]
+    when "number" then "#{column[:label]} must be a number." unless NUMBER.match?(text)
+    when "select" then "#{column[:label]} must be one of #{column[:options].join(', ')}." unless column[:options].include?(text)
+    end
+  end
+
   # Writes one cell on a copy, so a rejected value never touches the stored grid. Returns the error text or nil.
   def write_cell(row, col, value)
     return "That cell does not exist." unless row.between?(0, ROWS - 1) && col.between?(0, COLUMNS.size - 1)
 
     text = value.to_s.strip
-    if COLUMNS[col][:type] == "number" && text.present? && !NUMBER.match?(text)
-      return "#{COLUMNS[col][:label]} must be a number."
-    end
+    error = self.class.column_error(col, text)
+    return error if error
 
     # Read, change and save inside one lock: with_lock reloads the row first, so two saves for different
     # cells that arrive together cannot both start from the old grid and wipe each other's cell.
@@ -63,9 +78,8 @@ class Sheet < ApplicationRecord
     end
     cells.each_with_index do |row, r|
       row.each_with_index do |value, c|
-        next unless COLUMNS[c][:type] == "number" && value.present?
-
-        errors.add(:cells, "row #{r + 1}, #{COLUMNS[c][:label]} must be a number") unless NUMBER.match?(value.to_s)
+        error = self.class.column_error(c, value.to_s)
+        errors.add(:cells, "row #{r + 1}: #{error}") if error
       end
     end
   end

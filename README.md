@@ -99,6 +99,7 @@ shadcn/ui and Radix were removed. Nothing in `app/frontend` imports them.
 | Upload progress bar | UI SDK `Progress` |
 | Delete confirmation on the edit page | UI SDK `AlertDialog` |
 | Spreadsheet grid, range, inline edit | UI SDK core `createGridFocus`, `createCellRange`, `createInlineEdit` |
+| Spreadsheet select cell (dropdown list) | UI SDK `Select`, opened by a controller and anchored to the cell |
 | Card, Badge, Alert (flash), Table, page header, error text | Plain HTML + Tailwind (no UI SDK equivalent) |
 | File input | UI SDK `Input type="file"` (a native control underneath) |
 | Delete confirmation on the contacts index | the browser's `window.confirm`, kept so the existing test still works |
@@ -113,6 +114,8 @@ The neutral color tokens in `application.css` (`--primary`, `--border` and so on
 - Click a cell, then use the arrow keys, Home and End. Shift+arrows or a mouse drag select a range. A column letter or row number selects the whole column or row. Ctrl+C is meant to copy the range as tab-separated text. This was tested only by dispatching a `copy` event in the browser; a real Ctrl+C and a paste into another app were not tried.
 - Enter or F2 edits a cell. Typing a character starts over with it. Escape puts the old value back. Enter saves and moves down, Tab saves and moves right.
 - Q1 to Q4 take only numbers. Bad text shows an error in the cell, and the editor stays open.
+- Status and Priority are **select columns**, like an Excel data validation list. The active select cell shows a small ▼ arrow. Alt+Down, Enter, F2 or a click on the arrow opens the list under the cell. Arrow keys move the highlight, Enter or a click picks, Escape closes without a change, and focus goes back to the cell. Typing starts the text editor: an option in any case sets that option, and anything else shows an error in the cell and keeps the old value. Each column has its own list. Clearing a cell: Delete and Backspace are not built for any cell, but editing a select cell down to empty text and pressing Enter saves it blank.
+- Column types and select options are defined once, in `Sheet::COLUMNS` (`app/models/sheet.rb`). The page gets them as props, and the server checks every saved value against the same list.
 - The bar under the grid shows the selection, how many numbers it holds, and their sum and average.
 - Each saved edit is one `PATCH /inertia/spreadsheet` through Inertia. The data is one JSON column (`sheets.cells`). The sheet is created on first visit (and by `db:seed`), and a reload keeps the edits. To start over: `bin/rails runner 'Sheet.destroy_all'`.
 - Tests: `test/system/spreadsheet_test.rb` (browser), `test/models/sheet_test.rb`, `test/integration/inertia_spreadsheet_test.rb`.

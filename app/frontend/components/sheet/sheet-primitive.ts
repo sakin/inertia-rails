@@ -16,6 +16,10 @@ export type SheetOptions = {
   read: (row: number, col: number) => string
   /** Saves new text. Returns an error message to keep the editor open, or null when it went through. */
   commit: (row: number, col: number, text: string) => string | null
+  /** Whether a column is a select (dropdown list) column. */
+  isSelect: (col: number) => boolean
+  /** Opens the dropdown list of a select cell. */
+  openList: (row: number, col: number) => void
 }
 
 type SheetState = {
@@ -38,12 +42,16 @@ export const cellName = (row: number, col: number) => `${columnLetter(col)}${row
 const GRID_KEYS = [
   'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Home', 'End', 'mod+Home', 'mod+End', 'PageUp', 'PageDown',
   'shift+ArrowUp', 'shift+ArrowDown', 'shift+ArrowLeft', 'shift+ArrowRight', 'shift+Home', 'shift+End',
-  'shift+ ', 'mod+ ', 'mod+a', 'Escape', 'Enter', 'F2',
+  'shift+ ', 'mod+ ', 'mod+a', 'Escape', 'Enter', 'F2', 'alt+ArrowDown',
 ] as const
+
+// Things rendered inside a cell that take their own pointer presses: the editor input, and a select cell's
+// arrow and open list (UI SDK Select parts have data-slot="select-...").
+const INSIDE_CELL_WIDGETS = 'input, [data-slot^="select"]'
 
 export const sheet = definePrimitive({
   name: 'sheet',
-  options: { rows: 'number', cols: 'number', read: 'action', commit: 'action' },
+  options: { rows: 'number', cols: 'number', read: 'action', commit: 'action', isSelect: 'action', openList: 'action' },
   state: (_options: SheetOptions): SheetState => ({ active: null, range: null, editing: null, error: null }),
   api: (context) => {
     const { store } = context
@@ -71,6 +79,18 @@ export const sheet = definePrimitive({
       range,
       edit,
       clearError: () => store.get().error && store.set({ error: null }),
+      // Alt+Down opens a select cell's list (like Excel). Enter and F2 open it too, because on a select
+      // cell a text editor is the less useful thing to start. Typing still starts the text editor.
+      openListKey(event: KeyboardEvent, row: number, col: number) {
+        const { isSelect, openList } = context.options()
+        if (!isSelect(col)) return false
+        const alt = event.key === 'ArrowDown' && event.altKey
+        const plain = (event.key === 'Enter' || event.key === 'F2') && !event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey
+        if (!alt && !plain) return false
+        event.preventDefault()
+        openList(row, col)
+        return true
+      },
       // Tab and Enter inside the editor: save, then move on like a spreadsheet does.
       editorKeydown(event: KeyboardEvent) {
         const id = store.get().editing
@@ -135,11 +155,16 @@ export const sheet = definePrimitive({
       }),
       on: {
         keydown: (event, { el, api, props }) =>
-          event.target === el &&
-          (api.edit.keydown(event as KeyboardEvent, cellId(props.row, props.col)) || api.range.keydown(event as KeyboardEvent)),
-        dblclick: (event, { api, props }) => api.edit.dblclick(event as MouseEvent, cellId(props.row, props.col)),
+          event.target === el && // keys typed in the editor or in the open dropdown list are not the grid's
+          (api.openListKey(event as KeyboardEvent, props.row, props.col) ||
+            api.edit.keydown(event as KeyboardEvent, cellId(props.row, props.col)) ||
+            api.range.keydown(event as KeyboardEvent)),
+        dblclick: (event, { api, props }) => {
+          if ((event.target as HTMLElement).closest(INSIDE_CELL_WIDGETS)) return
+          api.edit.dblclick(event as MouseEvent, cellId(props.row, props.col))
+        },
         pointerdown: (event, { api, props }) => {
-          if ((event.target as HTMLElement).closest('input')) return // a press inside the editor is just a caret move
+          if ((event.target as HTMLElement).closest(INSIDE_CELL_WIDGETS)) return // the editor, the arrow and the open list handle their own presses
           api.range.pointerdown(event as PointerEvent, props)
         },
       },

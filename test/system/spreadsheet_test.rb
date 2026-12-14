@@ -1,7 +1,7 @@
 require "application_system_test_case"
 
 # The spreadsheet page: UI SDK createGridFocus, createCellRange and createInlineEdit, saved through Inertia.
-# Sample data (see Sheet::SEED): B1 = 1200 (Rent Q1), B2 = 8400 (Salaries Q1), C1 = 1200, C2 = 8400.
+# Sample data (see Sheet::SEED): G is Status (a select), H is Priority (a select with a different list). B1 = 1200 (Rent Q1), B2 = 8400 (Salaries Q1), C1 = 1200, C2 = 8400.
 class SpreadsheetTest < ApplicationSystemTestCase
   setup { visit "/inertia/spreadsheet" }
 
@@ -178,7 +178,178 @@ class SpreadsheetTest < ApplicationSystemTestCase
     assert_selector "[data-testid=stat-sum]", text: "10,400" # B1 now 2000, B2 8400
   end
 
+  # ---- select cells (Excel data validation lists) ----
+
+  test "only the active select cell shows a dropdown arrow" do
+    assert_no_selector "[data-testid=select-arrow]"
+    cell("A1").click
+    assert_no_selector "[data-testid=select-arrow]"
+    cell("G1").click
+    assert_selector "[data-cell=G1] [data-testid=select-arrow]"
+    press :down
+    assert_no_selector "[data-cell=G1] [data-testid=select-arrow]"
+    assert_selector "[data-cell=G2] [data-testid=select-arrow]"
+  end
+
+  test "Alt+Down opens the list under the cell, arrows move the highlight, Enter picks, and the grid works again" do
+    cell("G3").click # In progress
+    press [ :alt, :down ]
+    assert_selector "[data-testid=select-list] [role=option]", count: 4
+    assert_equal %w[Planned In\ progress Done Blocked], page.all("[data-testid=select-list] [role=option]").map(&:text)
+    assert_selector "[role=option][data-highlighted]", text: "In progress"
+    list_top = page.evaluate_script("document.querySelector('[data-testid=select-list]').getBoundingClientRect().top")
+    cell_bottom = page.evaluate_script("document.querySelector('[data-cell=G3]').getBoundingClientRect().bottom")
+    assert_in_delta cell_bottom, list_top, 4, "the list opens right under the cell"
+
+    press :down, :down
+    assert_selector "[role=option][data-highlighted]", text: "Blocked"
+    press :enter
+    assert_no_selector "[data-testid=select-list]"
+    assert_selector "[data-cell=G3]", text: "Blocked"
+    assert_equal "G3", focused_cell, "focus returns to the cell"
+    assert_selector "[data-testid=save-status][data-state=saved]"
+
+    press :down # normal grid keys again
+    assert_equal "G4", focused_cell
+    press :right
+    assert_equal "H4", focused_cell
+  end
+
+  test "Enter and F2 open the list too (a typed character starts the text editor instead)" do
+    cell("H1").click
+    press :enter
+    assert_selector "[data-testid=select-list] [role=option]", count: 3
+    assert_equal %w[Low Medium High], page.all("[data-testid=select-list] [role=option]").map(&:text), "Priority has its own list"
+    press :escape
+    assert_no_selector "[data-testid=select-list]"
+    press :f2
+    assert_selector "[data-testid=select-list]"
+    press :escape
+    assert_no_selector "[data-testid=cell-editor]"
+  end
+
+  test "clicking the arrow opens the list and clicking an option picks it" do
+    cell("G1").click
+    find("[data-cell=G1] [data-testid=select-arrow]").click
+    assert_selector "[data-testid=select-list]"
+    find("[data-testid=select-list] [role=option]", text: "Planned").click
+    assert_no_selector "[data-testid=select-list]"
+    assert_selector "[data-cell=G1]", text: "Planned"
+    assert_equal "G1", focused_cell
+    assert_selector "[data-testid=save-status][data-state=saved]"
+    assert_equal "Planned", Sheet.default.cells[0][6]
+  end
+
+  test "Escape closes the list without changing the cell, and focus is back on the cell" do
+    cell("G1").click
+    press [ :alt, :down ]
+    press :down
+    press :escape
+    assert_no_selector "[data-testid=select-list]"
+    assert_selector "[data-cell=G1]", text: "Done"
+    assert_equal "G1", focused_cell
+    assert_equal "Done", Sheet.default.cells[0][6]
+    press :right
+    assert_equal "H1", focused_cell
+  end
+
+  test "typing an option in any case sets it with the option's own spelling" do
+    cell("G1").click
+    press "i"
+    assert_equal "i", editor_value
+    set_editor "iN pRoGrEsS"
+    press :enter
+    assert_selector "[data-cell=G1]", text: "In progress"
+    assert_equal "In progress", Sheet.default.cells[0][6]
+    assert_equal "G2", focused_cell
+  end
+
+  test "typing something that is not in the list shows an error in the cell and keeps the old value" do
+    cell("G1").click
+    press "x"
+    set_editor "Finished"
+    press :enter
+    assert_selector "[data-cell=G1] [data-testid=cell-error]", text: "Status must be one of Planned, In progress, Done, Blocked."
+    assert_selector "[data-testid=cell-editor]"
+    assert_equal "Done", Sheet.default.cells[0][6]
+    press :tab
+    assert_selector "[data-testid=cell-editor]", wait: 1
+    press :escape
+    assert_no_selector "[data-testid=cell-editor]"
+    assert_no_selector "[data-testid=cell-error]"
+    assert_selector "[data-cell=G1]", text: "Done"
+  end
+
+  test "an emptied select cell is saved as blank (there is no Delete key for cells yet)" do
+    cell("H1").click
+    press "x"
+    set_editor ""
+    press :enter
+    assert_no_selector "[data-testid=cell-error]"
+    assert_selector "[data-testid=save-status][data-state=saved]"
+    assert_equal "", Sheet.default.cells[0][7]
+  end
+
+  test "a select value survives a reload" do
+    cell("H2").click # High
+    press [ :alt, :down ]
+    press :up, :up
+    press :enter
+    assert_selector "[data-testid=save-status][data-state=saved]"
+    visit "/inertia/spreadsheet"
+    assert_selector "[data-cell=H2]", text: "Low"
+    assert_equal "Low", Sheet.default.cells[1][7]
+  end
+
+  test "a range over select cells selects and copies the option text" do
+    cell("G1").click
+    press [ :shift, :down ], [ :shift, :right ]
+    assert_selector "[data-testid=stat-selection]", text: "G1:H2"
+    assert_equal 4, page.all("[data-cell][data-selected]").size
+    assert_selector "[data-testid=stat-count]", text: "0"
+    text = page.evaluate_script(<<~JS)
+      (() => {
+        const data = new DataTransfer();
+        document.activeElement.dispatchEvent(new ClipboardEvent('copy', { clipboardData: data, bubbles: true, cancelable: true }));
+        return data.getData('text/plain');
+      })()
+    JS
+    assert_equal "Done\tLow\nDone\tHigh", text
+  end
+
+  test "when the server refuses a picked option, the cell shows the error and goes back to the old value" do
+    # The page's own check passes (Planned is in its list). Only the server's check is made to disagree.
+    refuse = ->(col, text) { col == 6 && text == "Planned" ? "Status must be one of the server's list." : nil }
+    with_server_check(refuse) do
+      cell("G1").click # Done
+      press [ :alt, :down ]
+      press :up, :up, :up, :enter # Planned
+      assert_selector "[data-cell=G1] [data-testid=cell-error]", text: "server's list"
+      assert_selector "[data-cell=G1]", text: "Done"
+      assert_selector "[data-testid=save-status][data-state=error]"
+    end
+    assert_equal "Done", Sheet.default.cells[0][6]
+  end
+
+  test "the list does not start a range drag or a text edit from inside it" do
+    cell("G1").click
+    press [ :alt, :down ]
+    find("[data-testid=select-list] [role=option]", text: "Blocked").double_click
+    assert_no_selector "[data-testid=cell-editor]"
+    assert_selector "[data-cell=G1]", text: "Blocked"
+    assert_no_selector "[data-cell][data-selected]"
+  end
+
   private
+
+  # minitest/mock is not available, so swap Sheet.column_error by hand. The browser's Puma server runs in this process.
+  def with_server_check(replacement)
+    original = Sheet.method(:column_error)
+    Sheet.define_singleton_method(:column_error) { |col, text| replacement.call(col, text) }
+    yield
+  ensure
+    Sheet.define_singleton_method(:column_error, original)
+  end
 
   def cell(name) = find("[data-cell=#{name}]")
 

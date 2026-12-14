@@ -27,6 +27,27 @@ class SheetTest < ActiveSupport::TestCase
     assert_equal "12 apples, 1e3", sheet.reload.cells[0][0]
   end
 
+  test "a select column takes one of its options (exact spelling) or blank, and the options live in COLUMNS" do
+    sheet = Sheet.default
+    assert_equal [ "Planned", "In progress", "Done", "Blocked" ], Sheet::COLUMNS[6][:options]
+    assert_equal %w[Low Medium High], Sheet::COLUMNS[7][:options]
+    assert_nil sheet.write_cell(0, 6, "Blocked")
+    assert_equal "Blocked", sheet.reload.cells[0][6]
+    assert_nil sheet.write_cell(0, 6, "")
+    assert_equal "", sheet.reload.cells[0][6]
+    assert_nil sheet.write_cell(0, 7, "High")
+  end
+
+  test "a select column refuses anything else, including another list's option and a different case" do
+    sheet = Sheet.default
+    before = sheet.cells[0][6]
+    assert_equal "Status must be one of Planned, In progress, Done, Blocked.", sheet.write_cell(0, 6, "Finished")
+    assert_equal "Status must be one of Planned, In progress, Done, Blocked.", sheet.write_cell(0, 6, "High")
+    assert_equal "Status must be one of Planned, In progress, Done, Blocked.", sheet.write_cell(0, 6, "done")
+    assert_equal "Priority must be one of Low, Medium, High.", sheet.write_cell(0, 7, "Done")
+    assert_equal before, sheet.reload.cells[0][6]
+  end
+
   test "cells outside the grid are refused" do
     assert_match(/does not exist/, Sheet.default.write_cell(99, 0, "x"))
     assert_match(/does not exist/, Sheet.default.write_cell(0, 99, "x"))

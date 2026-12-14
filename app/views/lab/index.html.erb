@@ -21,9 +21,9 @@
       { path: inertia_session_path, name: "Session page (shared props, React sign-out)", demo: nil,
         click: "Sign in from the Sign-in page, then open this page. Use “Sign out from React”.",
         expect: "current_user is a shared prop from the same session. Sign-out sends you to the Hotwire Sign-in page with a full browser visit (see section C)." },
-      { path: inertia_spreadsheet_path, name: "Spreadsheet (UI SDK grid, range and inline edit)", demo: nil,
-        click: "Click a cell and use the arrow keys. Hold Shift with the arrows, or drag, to select a range. Press Enter or F2 (or just type) to edit, Enter to save and move down, Tab to save and move right, Escape to undo. Type text into a Q column.",
-        expect: "The status line shows the sum and average of the selected numbers. Ctrl+C copies the range as tab-separated text. A number column refuses text and shows the error in the cell. Saved edits survive a reload (one PATCH per cell through Inertia)." },
+      { path: inertia_spreadsheet_path, name: "Spreadsheet (UI SDK grid, range, inline edit and select cells)", demo: nil,
+        click: "Click a cell and use the arrow keys. Hold Shift with the arrows, or drag, to select a range. Press Enter or F2 (or just type) to edit, Enter to save and move down, Tab to save and move right, Escape to undo. Type text into a Q column. Click a Status or Priority cell, press Alt+Down (or Enter, or click the ▼ arrow), choose with the arrow keys and Enter, and try typing a value that is not in the list.",
+        expect: "The status line shows the sum and average of the selected numbers. Ctrl+C copies the range as tab-separated text. A number column refuses text and shows the error in the cell. A select cell (Status, Priority) opens a dropdown list under the cell, like an Excel data validation list, and refuses typed values that are not in its list. Saved edits survive a reload (one PATCH per cell through Inertia)." },
       { path: inertia_flash_path, name: "Crossing from Inertia to Hotwire (flash, Link, form)", demo: "partial",
         click: "Try the BROKEN form and the BROKEN Link, then the fixed form and the plain link.",
         expect: "The broken cases open a dialog that shows the Hotwire page, and nothing navigates. The fixed cases do a real browser visit and show the flash." }

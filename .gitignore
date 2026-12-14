@@ -26,3 +26,6 @@ npm-debug.log*
 # Editors
 /.idea
 /.vscode
+
+# Orca workspace folder (not part of the app)
+/.orca/

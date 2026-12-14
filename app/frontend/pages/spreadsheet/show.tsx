@@ -1,12 +1,13 @@
-import { useRef, useState } from 'react'
+import { useCallback, useRef, useState } from 'react'
 import { router } from '@inertiajs/react'
 import { AppShell, PageHeader } from '@/components/app-shell'
 import { Badge, Card, CardContent, cx } from '@/components/controls'
 import { firstError } from '@/components/field-error'
+import { SelectCellDropdown, type SelectController } from '@/components/sheet/select-cell'
 import { Sheet, SheetCell, SheetEditor, SheetGrid, SheetHeader } from '@/components/sheet/sheet-parts'
 import { cellName, columnLetter } from '@/components/sheet/sheet-primitive'
 
-type Column = { label: string; type: 'text' | 'number' }
+type Column = { label: string; type: 'text' | 'number' | 'select'; options?: string[] }
 type Status = { kind: 'idle' | 'saving' | 'saved' | 'error'; text: string }
 
 // Same rule as Sheet::NUMBER on the server. The client checks first for instant feedback,
@@ -29,6 +30,13 @@ export default function SpreadsheetShow({
   const [serverErrors, setServerErrors] = useState<Record<string, string>>({})
   const inFlight = useRef(0)
 
+  // Controllers of the mounted select-cell dropdowns (only the active cell has one), keyed by A1 name.
+  const lists = useRef(new Map<string, SelectController>())
+  const register = useCallback((name: string, controller: SelectController | null) => {
+    if (controller) lists.current.set(name, controller)
+    else lists.current.delete(name)
+  }, [])
+
   const rows = cells.length
   const read = (row: number, col: number) => cellsRef.current[row]?.[col] ?? ''
 
@@ -39,9 +47,17 @@ export default function SpreadsheetShow({
 
   // Called by the inline edit when the user saves. Returns a message to keep the editor open.
   const commit = (row: number, col: number, raw: string): string | null => {
-    const text = raw.trim()
-    if (columns[col].type === 'number' && text !== '' && toNumber(text) === null) {
-      return `${columns[col].label} must be a number.`
+    let text = raw.trim()
+    const column = columns[col]
+    if (column.type === 'number' && text !== '' && toNumber(text) === null) {
+      return `${column.label} must be a number.`
+    }
+    if (column.type === 'select' && text !== '') {
+      // Typing a value that matches an option, in any case, sets that option. Anything else is refused
+      // and the old value stays (Excel's "Stop" style).
+      const match = column.options?.find((o) => o.toLowerCase() === text.toLowerCase())
+      if (!match) return `${column.label} must be one of ${column.options?.join(', ')}.`
+      text = match
     }
     if (text === read(row, col)) return null
 
@@ -79,9 +95,18 @@ export default function SpreadsheetShow({
     <AppShell>
       <PageHeader
         title="Spreadsheet (UI SDK grid behaviors)"
-        lead="Arrow keys move, Shift+arrows or a drag select a range, Ctrl+C copies it as tab-separated text. Enter or F2 edits, typing starts over, Escape restores, Enter moves down, Tab moves right. Number columns refuse text. Edits are saved through Inertia, one cell at a time."
+        lead="Arrow keys move, Shift+arrows or a drag select a range, Ctrl+C copies it as tab-separated text. Enter or F2 edits, typing starts over, Escape restores, Enter moves down, Tab moves right. Number columns refuse text. Status and Priority are select columns: the active cell shows a ▼ arrow, and Alt+Down, Enter, F2 or a click on the arrow opens the list (arrows choose, Enter or a click picks, Escape closes). Typing an option sets it, and anything else is refused. Edits are saved through Inertia, one cell at a time."
       />
-      <Sheet rows={rows} cols={columns.length} read={read} commit={commit} data-testid="sheet">
+      <Sheet
+        rows={rows}
+        cols={columns.length}
+        read={read}
+        commit={commit}
+        isSelect={(col) => columns[col].type === 'select'}
+        openList={(row, col) => {
+          void lists.current.get(cellName(row, col))?.open()
+        }}
+        data-testid="sheet">
         {({ bounds }) => {
           const nums: number[] = []
           if (bounds) {
@@ -108,7 +133,7 @@ export default function SpreadsheetShow({
                       <tr>
                         <th className="sheet-corner" aria-hidden="true" />
                         {columns.map((column, c) => (
-                          <SheetHeader key={c} axis="col" index={c} scope="col" className="sheet-head min-w-28 cursor-pointer" data-testid={`col-${columnLetter(c)}`}>
+                          <SheetHeader key={c} axis="col" index={c} scope="col" className="sheet-head cursor-pointer" data-testid={`col-${columnLetter(c)}`}>
                             {columnLetter(c)}
                             <span className="ml-1 font-normal text-muted-foreground">{column.label}</span>
                           </SheetHeader>
@@ -127,9 +152,9 @@ export default function SpreadsheetShow({
                               row={r}
                               col={c}
                               data-cell={cellName(r, c)}
-                              className={cx('sheet-cell relative h-8 min-w-28 px-2', columns[c].type === 'number' ? 'text-right tabular-nums' : 'text-left')}
+                              className={cx('sheet-cell relative h-8 px-2', columns[c].type === 'number' ? 'min-w-20' : columns[c].type === 'select' ? 'min-w-28' : c === 0 ? 'min-w-24' : 'min-w-40', columns[c].type === 'number' ? 'text-right tabular-nums' : 'text-left', columns[c].type === 'select' && 'pr-6')}
                             >
-                              {({ editing, error }) => {
+                              {({ editing, error, active }) => {
                                 const shownError = error ?? serverErrors[`${r}:${c}`] ?? null
                                 return (
                                   <>
@@ -148,8 +173,21 @@ export default function SpreadsheetShow({
                                         data-testid="cell-editor"
                                       />
                                     )}
+                                    {columns[c].type === 'select' && active && !editing && (
+                                      <SelectCellDropdown
+                                        cellName={cellName(r, c)}
+                                        label={columns[c].label}
+                                        value={value}
+                                        options={columns[c].options ?? []}
+                                        register={register}
+                                        onPick={(option) => {
+                                          const message = commit(r, c, option)
+                                          if (message) setServerErrors((prev) => ({ ...prev, [`${r}:${c}`]: message }))
+                                        }}
+                                      />
+                                    )}
                                     {shownError && (
-                                      <span role="alert" data-testid="cell-error" className="absolute top-full left-0 z-20 mt-0.5 rounded bg-destructive px-2 py-0.5 text-xs whitespace-nowrap text-white shadow">
+                                      <span role="alert" data-testid="cell-error" className={cx('absolute top-full z-20 mt-0.5', c >= columns.length - 2 ? 'right-0' : 'left-0', ' rounded bg-destructive px-2 py-0.5 text-xs whitespace-nowrap text-white shadow')}>
                                         {shownError}
                                       </span>
                                     )}
