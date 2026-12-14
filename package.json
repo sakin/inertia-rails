@@ -1,4 +1,5 @@
 {
+  "name": "inertia-rails",
   "private": true,
   "type": "module",
   "devDependencies": {

@@ -14,7 +14,7 @@ export function AppShell({ children }: { children: ReactNode }) {
     <div className="min-h-screen bg-background text-foreground">
       <header className="border-b bg-card">
         <nav aria-label="Main" className="mx-auto flex max-w-5xl flex-wrap items-center gap-x-5 gap-y-2 px-4 py-3 text-sm">
-          <a href="/" className="font-semibold">Inertia Forms Lab</a>
+          <a href="/" className="font-semibold">Inertia Rails</a>
           <Badge variant="secondary" data-world="inertia">Inertia page (React)</Badge>
           <Link href="/inertia/contacts" className="underline-offset-4 hover:underline">Contacts (Inertia)</Link>
           <Link href="/inertia/spreadsheet" className="underline-offset-4 hover:underline" data-testid="nav-spreadsheet">Spreadsheet (Inertia)</Link>

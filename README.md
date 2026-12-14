@@ -1,4 +1,4 @@
-# inertia-forms-lab
+# inertia-rails
 
 A playground for Inertia Rails forms (React + UI SDK), and for how Inertia pages and Hotwire (Turbo + Stimulus) pages behave side by side. Open the landing page to find every experiment, with what to click and what to expect.
 
@@ -32,7 +32,7 @@ bin/rails db:setup           # creates the SQLite databases, migrates, and seeds
 Start it as a transient user service, so it keeps running after the terminal closes:
 
 ```sh
-systemd-run --user --unit=inertia-forms-lab --working-directory="$PWD" \
+systemd-run --user --unit=inertia-rails --working-directory="$PWD" \
   --setenv=PATH="$PATH" --setenv=HOME="$HOME" \
   bash -lc 'exec bin/rails server -b 127.0.0.1 -p 3100'
 ```
@@ -41,20 +41,20 @@ Run that command from the project root. `$PATH` is taken from the shell you run 
 
 The unit is transient: systemd keeps it in memory only, and it has no unit file. That has two consequences:
 
-- `systemctl --user restart inertia-forms-lab` works while the unit is running. It answers 200 again after a few seconds.
-- After `systemctl --user stop`, or after a reboot, the unit is gone. `systemctl --user restart` then fails with `Unit inertia-forms-lab.service not found.` (exit 5). Start it again with the `systemd-run` command above. To start only when it is not already running, use:
+- `systemctl --user restart inertia-rails` works while the unit is running. It answers 200 again after a few seconds.
+- After `systemctl --user stop`, or after a reboot, the unit is gone. `systemctl --user restart` then fails with `Unit inertia-rails.service not found.` (exit 5). Start it again with the `systemd-run` command above. To start only when it is not already running, use:
 
 ```sh
-systemctl --user is-active --quiet inertia-forms-lab || systemd-run --user --unit=inertia-forms-lab \
+systemctl --user is-active --quiet inertia-rails || systemd-run --user --unit=inertia-rails \
   --working-directory="$PWD" --setenv=PATH="$PATH" --setenv=HOME="$HOME" \
   bash -lc 'exec bin/rails server -b 127.0.0.1 -p 3100'
 ```
 
-- Check: `systemctl --user status inertia-forms-lab` and `curl -sI http://127.0.0.1:3100/ | head -1`
-- Logs: `journalctl --user -u inertia-forms-lab -f`, or `log/development.log`
-- Stop: `systemctl --user stop inertia-forms-lab`
-- Restart while running: `systemctl --user restart inertia-forms-lab`
-- Start again after a stop or reboot: the `systemd-run` command above. If systemd still lists the unit as `failed (Result: timeout)`, a stop was killed before it finished. Clear it first with `systemctl --user reset-failed inertia-forms-lab`, or `systemd-run` refuses with "already loaded".
+- Check: `systemctl --user status inertia-rails` and `curl -sI http://127.0.0.1:3100/ | head -1`
+- Logs: `journalctl --user -u inertia-rails -f`, or `log/development.log`
+- Stop: `systemctl --user stop inertia-rails`
+- Restart while running: `systemctl --user restart inertia-rails`
+- Start again after a stop or reboot: the `systemd-run` command above. If systemd still lists the unit as `failed (Result: timeout)`, a stop was killed before it finished. Clear it first with `systemctl --user reset-failed inertia-rails`, or `systemd-run` refuses with "already loaded".
 
 Development mode builds the Vite bundles on demand (`autoBuild`), so the first page load after a change can be slow.
 

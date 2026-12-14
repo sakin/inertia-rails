@@ -43,7 +43,7 @@ createInertiaApp({
 
   serverHead: true,
 
-  title: (title) => title || 'Inertia Forms Lab',
+  title: (title) => title || 'Inertia Rails',
 
   strictMode: true,
 
